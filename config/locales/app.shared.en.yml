@@ -59,6 +59,7 @@ en:
         add_an_avatar: "Add an avatar"
         change: "Change"
       user_profile_form:
+        password_invitation: "The account holder will receive an email link to set their password."
         personal_data: "Personal"
         account_data: "Account"
         account_networks: "Social networks"

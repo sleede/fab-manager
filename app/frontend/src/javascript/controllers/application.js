@@ -236,8 +236,8 @@ Application.Controllers.controller('ApplicationController', ['$rootScope', '$sco
 
           $scope.changePassword = function () {
             $scope.alerts = [];
-            return $http.put('/users/password.json', { user: $scope.user }).then(function () {
-              $uibModalInstance.close();
+            return $http.put('/users/password.json', { user: $scope.user }).then(function (response) {
+              $uibModalInstance.close(response.data?.sign_in_required);
             }).catch(function (data) {
               angular.forEach(data.data.errors, function (v, k) {
                 angular.forEach(v, function (err) {
@@ -254,15 +254,16 @@ Application.Controllers.controller('ApplicationController', ['$rootScope', '$sco
 
       passwordEditModalInstance.result.finally(function () {
         passwordEditModalInstance = null;
-      }).then(function () {
+      }).then(function (signInRequired) {
         growl.success(_t('app.public.common.your_password_was_successfully_changed'));
-        return Auth.login().then(function (user) {
-          $scope.setCurrentUser(user);
-          $state.go('.', { reset_password_token: null }, { notify: false, location: 'replace' });
-        }, function (error) {
-          console.error(`Authentication failed: ${JSON.stringify(error)}`);
+        $state.go('.', { reset_password_token: null }, { notify: false, location: 'replace' });
+        if (!signInRequired) {
+          return Auth.login().then(function (user) {
+            $scope.setCurrentUser(user);
+          }).catch(function () {
+            console.error('Unable to refresh the session after password setup');
+          });
         }
-        );
       });
     };
 

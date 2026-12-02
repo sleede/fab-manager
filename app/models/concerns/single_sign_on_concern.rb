@@ -12,7 +12,7 @@ module SingleSignOnConcern
 
     # For linked accounts, require the local provider both in the running process and in the database.
     def password_managed_by_sso?
-      return false if provider.blank? || provider == DatabaseProvider.name
+      return false if !password_invitation_pending? && (provider.blank? || provider == DatabaseProvider.name)
       return true unless Rails.configuration.auth_provider.providable_type == DatabaseProvider.name
 
       active_type = AuthProvider.where(status: 'active').pick(:providable_type)
@@ -21,11 +21,17 @@ module SingleSignOnConcern
 
     def self.find_for_database_authentication(conditions)
       user = super
-      user unless user&.password_managed_by_sso?
+      user unless user&.password_invitation_pending? || user&.password_managed_by_sso?
     end
 
     def reset_password(new_password, new_password_confirmation)
-      return super unless password_managed_by_sso?
+      unless password_managed_by_sso?
+        self.password_invitation_pending = false
+        return true if super
+
+        restore_attributes([:password_invitation_pending])
+        return false
+      end
 
       errors.add(:password, I18n.t('members.cannot_change_sso_password'))
       false
@@ -67,7 +73,7 @@ module SingleSignOnConcern
         raise DuplicateIndexError, "This #{active_provider.name} account is already linked to an existing user"
       end
 
-      update(provider: auth.provider, uid: auth.uid, auth_token: nil)
+      update(provider: auth.provider, uid: auth.uid, auth_token: nil, password_invitation_pending: false)
     end
 
     ## Merge the provided User's SSO details into the current user and drop the provided user to ensure the unity
@@ -81,6 +87,7 @@ module SingleSignOnConcern
 
       # remove the token
       self.auth_token = nil
+      self.password_invitation_pending = false
       self.merged_at = Time.current
 
       # check that the email duplication was resolved

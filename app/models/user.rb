@@ -11,6 +11,7 @@ class User < ApplicationRecord
   # :lockable, :timeoutable and :omniauthable
   devise :database_authenticatable, :registerable, :recoverable, :rememberable, :trackable, :validatable,
          :confirmable
+  include AccountInvitationConcern
   rolify
 
   extend FriendlyId
@@ -129,7 +130,7 @@ class User < ApplicationRecord
     blacklist = %w[id encrypted_password reset_password_token reset_password_sent_at remember_created_at
                    sign_in_count current_sign_in_at last_sign_in_at current_sign_in_ip last_sign_in_ip confirmation_token
                    confirmed_at confirmation_sent_at unconfirmed_email failed_attempts unlock_token locked_at created_at
-                   updated_at slug provider auth_token merged_at]
+                   updated_at slug provider auth_token merged_at password_invitation_pending]
     User.columns_hash
         .map { |k, v| [k, v.type.to_s] }
         .delete_if { |col| blacklist.include?(col[0]) }

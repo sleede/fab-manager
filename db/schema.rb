@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.0].define(version: 2025_09_04_090534) do
+ActiveRecord::Schema[7.0].define(version: 2026_12_02_000001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "fuzzystrmatch"
   enable_extension "pg_trgm"
@@ -1464,6 +1464,7 @@ ActiveRecord::Schema[7.0].define(version: 2025_09_04_090534) do
     t.datetime "validated_at", precision: nil
     t.string "mapped_from_sso"
     t.datetime "supporting_documents_reminder_sent_at"
+    t.boolean "password_invitation_pending", default: false, null: false
     t.index ["auth_token"], name: "index_users_on_auth_token"
     t.index ["confirmation_token"], name: "index_users_on_confirmation_token", unique: true
     t.index ["email"], name: "index_users_on_email", unique: true

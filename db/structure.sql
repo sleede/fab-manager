@@ -4433,7 +4433,8 @@ CREATE TABLE public.users (
     last_sign_in_ip inet,
     mapped_from_sso character varying,
     validated_at timestamp without time zone,
-    supporting_documents_reminder_sent_at timestamp(6) without time zone
+    supporting_documents_reminder_sent_at timestamp(6) without time zone,
+    password_invitation_pending boolean DEFAULT false NOT NULL
 );
 
 
@@ -9379,6 +9380,7 @@ INSERT INTO "schema_migrations" (version) VALUES
 ('20240605085829'),
 ('20250424164457'),
 ('20250819143916'),
-('20250904090534');
+('20250904090534'),
+('20261202000001');
 
 

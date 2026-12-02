@@ -24,30 +24,9 @@
    %> <%= link_to URI(root_url).host, root_url %>.
 </p>
 
-<% active_provider = AuthProvider.active %>
-<% if active_provider.providable_type == DatabaseProvider.name %>
-
-  <p><%= t('.body.connection_parameters') %></p>
-
-  <p><%= t('.body.account_name') %> <b><%= @user.email %></b></p>
-  <p><%= t('.body.password') %> <b><%= @generated_password %></b></p>
-
-  <p><%= t('.body.temporary_password') %> <%= t('.body.keep_advantages') %></p>
-
-<% else %>
-
-  <% url_path = File.join(root_url, 'sso-redirect') %>
-
-  <p>
-    <%= t('.body.to_use_platform') %>
-    <a href="<%= "#{url_path}?auth_token=#{@user.auth_token}"%>" target="_blank">
-      <%= t('.body.logon_or_login', PROVIDER: active_provider.name )%>
-    </a>
-  </p>
-
+<% if @invitation_help.present? %><p><%= @invitation_help %></p><% end %>
+<p><%= link_to @invitation_label, @invitation_url %></p>
+<% if @migration_token %>
   <p><%= t('.body.token_if_link_problem') %></p>
-
-  <div class="token">
-      <%= @user.auth_token %>
-  </div>
+  <div class="token"><%= @migration_token %></div>
 <% end %>

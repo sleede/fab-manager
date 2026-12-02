@@ -36,37 +36,28 @@ class UserService
     end
 
     def create_admin(params)
-      generated_password = SecurePassword.generate
-      admin = User.new(params.merge(password: generated_password, validated_at: Time.current))
-      admin.send :set_slug
-
-      # if the authentication is made through an SSO, generate a migration token
-      admin.generate_auth_migration_token unless AuthProvider.active.providable_type == DatabaseProvider.name
-
-      saved = admin.save
-      if saved
-        admin.add_role(:admin)
-        admin.remove_role(:member)
-        UsersMailer.notify_user_account_created(admin, generated_password).deliver_later
-      end
-      { saved: saved, user: admin }
+      create_privileged_account(params, :admin)
     end
 
     def create_manager(params)
-      generated_password = SecurePassword.generate
-      manager = User.new(params.merge(password: generated_password, validated_at: Time.current))
-      manager.send :set_slug
+      create_privileged_account(params, :manager)
+    end
 
-      # if the authentication is made through an SSO, generate a migration token
-      manager.generate_auth_migration_token unless AuthProvider.active.providable_type == DatabaseProvider.name
+    private
 
-      saved = manager.save
-      if saved
-        manager.add_role(:manager)
-        manager.remove_role(:member)
-        UsersMailer.notify_user_account_created(manager, generated_password).deliver_later
+    def create_privileged_account(params, role)
+      user = User.new(params.except(:password, :password_confirmation).merge(validated_at: Time.current))
+      user.prepare_account_invitation
+      user.send :set_slug
+
+      saved = User.transaction do
+        next false unless user.save
+
+        user.add_role(role)
+        user.remove_role(:member)
+        true
       end
-      { saved: saved, user: manager }
+      { saved: saved, user: user }
     end
   end
 end

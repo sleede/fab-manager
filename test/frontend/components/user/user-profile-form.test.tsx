@@ -27,8 +27,9 @@ describe('UserProfileForm', () => {
     expect(screen.getByLabelText(/app.shared.user_profile_form.pseudonym/)).toBeInTheDocument();
     expect(screen.getByLabelText(/app.shared.user_profile_form.external_id/)).toBeInTheDocument();
     expect(screen.getByLabelText(/app.shared.user_profile_form.email_address/)).toBeInTheDocument();
-    expect(screen.getByLabelText(/app.shared.password_input.new_password/)).toBeInTheDocument();
-    expect(screen.getByLabelText(/app.shared.password_input.confirm_password/)).toBeInTheDocument();
+    expect(screen.getByText('app.shared.user_profile_form.password_invitation')).toBeInTheDocument();
+    expect(screen.queryByLabelText(/app.shared.password_input.new_password/)).toBeNull();
+    expect(screen.queryByLabelText(/app.shared.password_input.confirm_password/)).toBeNull();
     expect(screen.getByLabelText(/app.shared.user_profile_form.declare_organization/)).toBeInTheDocument();
     expect(screen.getByLabelText(/app.shared.user_profile_form.website/)).toBeInTheDocument();
     expect(screen.getByLabelText(/app.shared.user_profile_form.job/)).toBeInTheDocument();

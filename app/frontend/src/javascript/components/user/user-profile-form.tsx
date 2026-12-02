@@ -10,7 +10,6 @@ import { FormInput } from '../form/form-input';
 import { useTranslation } from 'react-i18next';
 import { GenderInput } from './gender-input';
 import { ChangePassword } from './change-password';
-import { PasswordInput } from './password-input';
 import { FormSwitch } from '../form/form-switch';
 import { FormRichText } from '../form/form-rich-text';
 import MemberAPI from '../../api/member';
@@ -138,7 +137,7 @@ export const UserProfileForm: React.FC<UserProfileFormProps> = ({ action, size, 
 
     return handleSubmit((data: User) => {
       ['events_reservations', 'space_reservations', 'training_reservations', 'machine_reservations', 'all_projects', 'invoices', 'subscribed_plan', 'subscription'].forEach(key => delete data[key]);
-      if (!data.password) {
+      if (action === 'create' || !data.password) {
         ['current_password', 'password', 'password_confirmation'].forEach(key => delete data[key]);
       }
       MemberAPI[action](data)
@@ -267,9 +266,7 @@ export const UserProfileForm: React.FC<UserProfileFormProps> = ({ action, size, 
                                                      user={user}
                                                      formState={formState}
                                                      setValue={setValue} />}
-            {action === 'create' && <PasswordInput register={register}
-              currentFormPassword={output.password}
-              formState={formState} />}
+            {action === 'create' && <p>{t('app.shared.user_profile_form.password_invitation')}</p>}
           </div>}
         </div>
         <div className="organization-data">

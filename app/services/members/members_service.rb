@@ -39,10 +39,7 @@ class Members::MembersService
   end
 
   def create(current_user, params)
-    @member.password = password(params)
-
-    # if the authentication is made through an SSO, generate a migration token
-    @member.generate_auth_migration_token if AuthProvider.active.providable_type != DatabaseProvider.name
+    @member.prepare_account_invitation
 
     # setup the attached profiles (invoicing & statistics)
     @member.invoicing_profile.email = params[:email]
@@ -55,7 +52,6 @@ class Members::MembersService
       if @member.save
         @member.update_statistic_profile
         @member.generate_subscription_invoice(current_user.id)
-        UsersMailer.notify_user_account_created(@member, @member.password).deliver_later
         true
       else
         false
@@ -154,14 +150,6 @@ class Members::MembersService
                             attached_object: member
   end
 
-  def password(params)
-    if !params[:password] && !params[:password_confirmation]
-      SecurePassword.generate
-    else
-      params[:password]
-    end
-  end
-
   def handle_group_change(params, operator)
     return [false, nil] unless params.key?(:group_id) || params.key?('group_id')
 
@@ -222,10 +210,7 @@ class Members::MembersService
       return true
     end
 
-    if @member.password_managed_by_sso?
-      @member.errors.add(:password, I18n.t('members.cannot_change_sso_password', default: 'Password cannot be changed for SSO accounts'))
-      return false
-    end
+    return false if password_change_refused?
 
     if params[:password].blank?
       @member.errors.add(:password, :blank)
@@ -254,6 +239,19 @@ class Members::MembersService
       return false
     end
 
+    true
+  end
+
+  # Linked SSO accounts keep their password at the provider, and only the holder may choose
+  # the first password of a pending invitation, through the emailed link.
+  def password_change_refused?
+    if @member.password_managed_by_sso?
+      @member.errors.add(:password, I18n.t('members.cannot_change_sso_password', default: 'Password cannot be changed for SSO accounts'))
+    elsif @member.password_invitation_pending?
+      @member.errors.add(:password, I18n.t('members.password_invitation_pending'))
+    else
+      return false
+    end
     true
   end
 end

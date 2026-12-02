@@ -73,6 +73,7 @@ fr:
   #members management
   members:
     cannot_change_sso_password: "Impossible de modifier le mot de passe pour les comptes SSO"
+    password_invitation_pending: "La personne doit choisir son premier mot de passe avec le lien d’invitation reçu par courriel ou via « Mot de passe oublié »"
     unable_to_change_the_group_while_a_subscription_is_running: "Impossible de changer le groupe tant qu'un abonnement est en cours"
     unable_to_change_group_disabled: "Le changement de groupe n'est pas autorisé"
     please_input_the_authentication_code_sent_to_the_address: "Merci d'enter le code d'authentification qui a été envoyé à l'adresse de courriel %{EMAIL}"
