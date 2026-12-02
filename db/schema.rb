@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.0].define(version: 2026_12_02_000001) do
+ActiveRecord::Schema[7.0].define(version: 2026_12_02_000002) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "fuzzystrmatch"
   enable_extension "pg_trgm"
@@ -493,6 +493,8 @@ ActiveRecord::Schema[7.0].define(version: 2026_12_02_000001) do
     t.text "results"
     t.datetime "created_at", precision: nil, null: false
     t.datetime "updated_at", precision: nil, null: false
+    t.datetime "source_expires_at"
+    t.boolean "notification_pending", default: false, null: false
   end
 
   create_table "invoice_items", id: :serial, force: :cascade do |t|

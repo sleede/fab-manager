@@ -1586,7 +1586,9 @@ CREATE TABLE public.imports (
     category character varying,
     results text,
     created_at timestamp without time zone NOT NULL,
-    updated_at timestamp without time zone NOT NULL
+    updated_at timestamp without time zone NOT NULL,
+    source_expires_at timestamp(6) without time zone,
+    notification_pending boolean DEFAULT false NOT NULL
 );
 
 
@@ -9381,6 +9383,7 @@ INSERT INTO "schema_migrations" (version) VALUES
 ('20250424164457'),
 ('20250819143916'),
 ('20250904090534'),
-('20261202000001');
+('20261202000001'),
+('20261202000002');
 
 

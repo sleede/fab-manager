@@ -2,39 +2,68 @@
 
 # Provides helper methods to bulk-import some users from a CSV file
 class Members::ImportService
+  # Deterministic data errors raised inside a row savepoint fail that row only; other errors retry the whole import.
+  ROW_ERRORS = [ActiveRecord::RecordNotFound, ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique, ActiveRecord::InvalidForeignKey,
+                ActiveRecord::NotNullViolation, ActiveRecord::ValueTooLong, ActiveRecord::RangeError, ActiveModel::RangeError,
+                ArgumentError].freeze
+
   class << self
     def import(import)
-      require 'csv'
-      log = []
-      begin
-        CSV.foreach(import.attachment.url, headers: true, col_sep: ';') do |row|
-          password = hide_password(row)
-          log << { row: row.to_hash }
+      path = import.member_source_path
+      return [{ error: 'source_missing' }] unless path
 
-          # try to find member based on import.update_field
-          user = User.find_by(import.update_field.to_sym => row[import.update_field])
-          params = row_to_params(row, user, password)
-          if user
-            service = Members::MembersService.new(user)
-            res = service.update(params, import.user)
-            log << { user: user.id, status: 'update', result: res }
-          else
-            user = User.new(params)
-            service = Members::MembersService.new(user)
-            res = service.create(import.user, params)
-            log << { user: user.id, status: 'create', result: res }
+      # A malformed legacy file must roll back any rows parsed before the syntax error.
+      User.transaction(requires_new: true) do
+        report = []
+        number = 1
+        File.open(path, 'rb') do |file|
+          Members::ImportCsv.rows(file, import.update_field) do |row|
+            report << { row: { number: number += 1 } }
+            report.concat(process_row(import, row))
           end
-          log << user.errors.to_hash unless user.errors.to_hash.empty?
-        rescue StandardError => e
-          handle_error(log, e)
         end
-      rescue ArgumentError => e
-        handle_error(log, e)
+        report
       end
-      log
+    rescue Errno::ENOENT, Members::ImportCsv::Invalid
+      [{ error: 'invalid_source' }]
     end
 
     private
+
+    def process_row(import, row)
+      user = User.find_by(import.update_field => row[import.update_field]) if row[import.update_field].present?
+      operation = user ? 'update' : 'create'
+      outcome = { status: operation, result: false }
+      details = nil
+      User.transaction(requires_new: true) do
+        params = row_to_params(row, user)
+        unless user
+          params[:profile_attributes] ||= {}
+          user = User.new(params)
+          user.build_invoicing_profile unless user.invoicing_profile
+          user.build_statistic_profile unless user.statistic_profile
+        end
+        service = Members::MembersService.new(user)
+        saved = operation == 'update' ? service.update(params, import.user) : service.create(import.user, params)
+        if saved
+          outcome.merge!(result: true, user: user.id)
+        else
+          details = validation_codes(user.errors)
+          raise ActiveRecord::Rollback
+        end
+      end
+      [outcome, details].compact
+    rescue *ROW_ERRORS
+      [outcome, { error: 'invalid_row' }].compact
+    end
+
+    # Attribute names and validator codes come from the application, never from submitted values or interpolated messages.
+    def validation_codes(errors)
+      codes = errors.details.transform_values do |details|
+        details.map { |detail| detail[:error].is_a?(Symbol) ? detail[:error].to_s : 'invalid' }.uniq.join(',')
+      end
+      codes.presence || { error: 'invalid_row' }
+    end
 
     def hashify(row, property, value: row[property], key: property.to_sym)
       res = {}
@@ -42,14 +71,12 @@ class Members::ImportService
       res
     end
 
-    def row_to_params(row, user, password)
+    def row_to_params(row, user)
       res = {}
 
       res.merge! hashify(row, 'id')
       res.merge! hashify(row, 'username')
       res.merge! hashify(row, 'email')
-      res.merge! hashify(row, 'password', value: password)
-      res.merge! hashify(row, 'password', key: :password_confirmation, value: password)
       res.merge! hashify(row, 'allow_contact', value: row['allow_contact'] == 'yes', key: :is_allow_contact)
       res.merge! hashify(row, 'allow_newsletter', value: row['allow_newsletter'] == 'yes', key: :is_allow_newsletter)
       res.merge! hashify(row, 'group', value: group_id(row), key: :group_id)
@@ -173,17 +200,5 @@ class Members::ImportService
 
       Training.where(id: row['trainings'].split(',')).map(&:id)
     end
-
-    def hide_password(row)
-      password = row['password']
-      row['password'] = '********' if row['password']
-      password
-    end
-  end
-
-  def handle_error(log, error)
-    log << error.to_s
-    Rails.logger.error error
-    Rails.logger.debug error.backtrace
   end
 end

@@ -23,6 +23,11 @@
         "class": "StatisticWorker",
         "queue": "default"
       },
+      "member_import_cleanup": {
+        "cron": "0 0 * * * *",
+        "class": "MemberImportCleanupWorker",
+        "queue": "system"
+      },
       "i_calendar_import": {
         "cron": "0 0 * * * *",
         "class": "ICalendarImportWorker",
@@ -113,6 +118,18 @@
           "2026-03-08T06:00:00Z",
           "2026-03-09T05:00:00Z",
           "2026-03-10T05:00:00Z"
+        ]
+      },
+      "member_import_cleanup": {
+        "as_configured": [
+          "2026-03-07T15:00:00Z",
+          "2026-03-07T16:00:00Z",
+          "2026-03-07T17:00:00Z"
+        ],
+        "America/Toronto": [
+          "2026-03-07T15:00:00Z",
+          "2026-03-07T16:00:00Z",
+          "2026-03-07T17:00:00Z"
         ]
       },
       "i_calendar_import": {
@@ -273,6 +290,11 @@
         "class": "StatisticWorker",
         "queue": "default"
       },
+      "member_import_cleanup": {
+        "cron": "0 0 * * * *",
+        "class": "MemberImportCleanupWorker",
+        "queue": "system"
+      },
       "i_calendar_import": {
         "cron": "0 0 * * * *",
         "class": "ICalendarImportWorker",
@@ -363,6 +385,18 @@
           "2026-03-09T05:00:00Z",
           "2026-03-10T05:00:00Z",
           "2026-03-11T05:00:00Z"
+        ]
+      },
+      "member_import_cleanup": {
+        "as_configured": [
+          "2026-03-08T07:00:00Z",
+          "2026-03-08T08:00:00Z",
+          "2026-03-08T09:00:00Z"
+        ],
+        "America/Toronto": [
+          "2026-03-08T07:00:00Z",
+          "2026-03-08T08:00:00Z",
+          "2026-03-08T09:00:00Z"
         ]
       },
       "i_calendar_import": {
@@ -523,6 +557,11 @@
         "class": "StatisticWorker",
         "queue": "default"
       },
+      "member_import_cleanup": {
+        "cron": "0 0 * * * *",
+        "class": "MemberImportCleanupWorker",
+        "queue": "system"
+      },
       "i_calendar_import": {
         "cron": "0 0 * * * *",
         "class": "ICalendarImportWorker",
@@ -613,6 +652,18 @@
           "2026-11-01T05:00:00Z",
           "2026-11-01T06:00:00Z",
           "2026-11-02T06:00:00Z"
+        ]
+      },
+      "member_import_cleanup": {
+        "as_configured": [
+          "2026-10-31T13:00:00Z",
+          "2026-10-31T14:00:00Z",
+          "2026-10-31T15:00:00Z"
+        ],
+        "America/Toronto": [
+          "2026-10-31T13:00:00Z",
+          "2026-10-31T14:00:00Z",
+          "2026-10-31T15:00:00Z"
         ]
       },
       "i_calendar_import": {
@@ -773,6 +824,11 @@
         "class": "StatisticWorker",
         "queue": "default"
       },
+      "member_import_cleanup": {
+        "cron": "0 0 * * * *",
+        "class": "MemberImportCleanupWorker",
+        "queue": "system"
+      },
       "i_calendar_import": {
         "cron": "0 0 * * * *",
         "class": "ICalendarImportWorker",
@@ -863,6 +919,18 @@
           "2026-11-01T05:00:00Z",
           "2026-11-01T06:00:00Z",
           "2026-11-02T06:00:00Z"
+        ]
+      },
+      "member_import_cleanup": {
+        "as_configured": [
+          "2026-11-01T05:00:00Z",
+          "2026-11-01T06:00:00Z",
+          "2026-11-01T07:00:00Z"
+        ],
+        "America/Toronto": [
+          "2026-11-01T05:00:00Z",
+          "2026-11-01T06:00:00Z",
+          "2026-11-01T07:00:00Z"
         ]
       },
       "i_calendar_import": {

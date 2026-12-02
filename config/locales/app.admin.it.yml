@@ -1294,8 +1294,8 @@ it:
       members_import:
         import_members: "Importa membri"
         info: "È possibile caricare un file CSV per creare nuovi membri o aggiornare quelli esistenti. Il tuo file deve utilizzare gli identificatori qui sotto per specificare il gruppo, le abilitazioni e le etichette dei membri."
-        required_fields: "Il file deve contenere almeno le seguenti informazioni per ogni utente da creare: email, cognome, nome e gruppo. Se la password è vuota, verrà generata. Se trattasi di aggiornamenti, i campi vuoti verranno mantenuti inalterati."
-        about_example_html: "Fare riferimento al file di esempio fornito per generare un file CSV corretto.<br>Questo esempio:<ol><li>crea un nuovo membro (Mario Rossi) con una password generata</li><li>aggiorna la password di un membro esistente (ID 43) utilizzando la nuova password data</li></ol><br>Fai attenzione a utilizzare codifica <strong>Unicode UTF-8</strong>."
+        required_fields: "Per creare un membro, indicare email, nome, cognome e gruppo. Ogni nuovo membro riceve un invito. La vecchia colonna password viene ignorata sia in creazione che in aggiornamento."
+        about_example_html: "Usare il modello UTF-8 per creare un membro o aggiornare un profilo. In fase di aggiornamento i campi vuoti conservano il valore precedente."
         groups: "Gruppi"
         group_name: "Nome del gruppo"
         group_identifier: "Identificatore da usare"
