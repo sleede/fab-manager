@@ -222,7 +222,7 @@ class Members::MembersService
       return true
     end
 
-    if @member.provider.present? && @member.provider != 'DatabaseProvider'
+    if @member.password_managed_by_sso?
       @member.errors.add(:password, I18n.t('members.cannot_change_sso_password', default: 'Password cannot be changed for SSO accounts'))
       return false
     end

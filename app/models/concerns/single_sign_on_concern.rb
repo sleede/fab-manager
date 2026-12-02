@@ -10,6 +10,27 @@ module SingleSignOnConcern
     devise :omniauthable, omniauth_providers: [Rails.configuration.auth_provider.strategy_name.to_sym] unless
       Rails.configuration.auth_provider.providable_type == 'DatabaseProvider'
 
+    # For linked accounts, require the local provider both in the running process and in the database.
+    def password_managed_by_sso?
+      return false if provider.blank? || provider == DatabaseProvider.name
+      return true unless Rails.configuration.auth_provider.providable_type == DatabaseProvider.name
+
+      active_type = AuthProvider.where(status: 'active').pick(:providable_type)
+      active_type.present? && active_type != DatabaseProvider.name
+    end
+
+    def self.find_for_database_authentication(conditions)
+      user = super
+      user unless user&.password_managed_by_sso?
+    end
+
+    def reset_password(new_password, new_password_confirmation)
+      return super unless password_managed_by_sso?
+
+      errors.add(:password, I18n.t('members.cannot_change_sso_password'))
+      false
+    end
+
     ## Retrieve the requested data in the User and user's Profile tables
     ## @param sso_mapping {String} must be of form 'user._field_' or 'profile._field_'. Eg. 'user.email'
     def get_data_from_sso_mapping(sso_mapping)

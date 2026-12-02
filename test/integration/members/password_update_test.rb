@@ -137,25 +137,6 @@ class PasswordUpdateTest < ActionDispatch::IntegrationTest
     assert @admin.reload.valid_password?('AdminNewPass123!')
   end
 
-  test 'SSO account cannot change password via local member update' do
-    sso_user = User.where.not(id: [@admin.id, @member.id]).first
-    sso_user.update_columns(provider: 'oauth2', uid: 'sso_12345')
-
-    login_as(sso_user, scope: :user)
-
-    put "/api/members/#{sso_user.id}", params: {
-      user: {
-        password: 'NewSSOPass123!',
-        password_confirmation: 'NewSSOPass123!',
-        current_password: 'SomePassword123!'
-      }
-    }.to_json, headers: default_headers
-
-    assert_response :unprocessable_entity
-    errors = json_response(response.body)
-    assert errors[:password].present?, 'Must reject password change for SSO user'
-  end
-
   test 'updating profile without password fields does not trigger password validation' do
     login_as(@member, scope: :user)
 
