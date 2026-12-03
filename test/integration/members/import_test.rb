@@ -71,7 +71,9 @@ class ImportTest < ActionDispatch::IntegrationTest
     assert_not_nil res[10][:user], 'wrong user: jean dupont is expected to exists in database'
     assert_equal 'update', res[10][:status], 'wrong operation: jean dupont should have been updated'
     assert res[10][:result], 'wrong result: operation should have succeeded'
-    assert_equal input_rows[4]['email'], User.find(res[10][:user]).email, 'jean dupont email was not updated'
+    updated = User.find(res[10][:user])
+    assert_equal input_rows[4]['email'], updated.unconfirmed_email
+    assert_not_equal updated.unconfirmed_email, updated.email
   end
 
   test 'a row refused by a database constraint fails alone and the report keeps validation codes' do

@@ -1,6 +1,6 @@
 # Member CSV imports
 
-Administrators upload UTF-8 CSV files with a semicolon separator. Include the selected matching column (`id`, `username` or `email`). Omit the password. Historical files with a `password` column are accepted. The importer discards this column and other unsupported columns before CarrierWave caches the file. New members follow the account invitation flow. An update can change profile data while preserving the existing account password. See [the example](../public/example.csv).
+Administrators upload UTF-8 CSV files with a semicolon separator. Include the selected matching column (`id`, `username` or `email`). Omit the password. Historical files with a `password` column are accepted. The importer discards this column and other unsupported columns before CarrierWave caches the file. New members follow the account invitation flow. An update can change profile data while preserving the existing account password. A new `email` for an existing member stays pending until it is confirmed from the new mailbox (see [email changes](email_changes.md)). See [the example](../public/example.csv).
 
 ## Processing and recovery
 

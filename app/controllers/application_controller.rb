@@ -76,11 +76,6 @@ class ApplicationController < ActionController::Base
     super
   end
 
-  # This is a placeholder for Devise's authenticate_user! method.
-  def authenticate_user!
-    super
-  end
-
   # N+1 query detection (https://github.com/flyerhzm/bullet)
   def skip_bullet
     previous_value = Bullet.enable?

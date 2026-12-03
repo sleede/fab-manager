@@ -59,6 +59,10 @@ en:
         add_an_avatar: "Add an avatar"
         change: "Change"
       user_profile_form:
+        email_current_password: "Enter your current password to change your email address"
+        confirm_new_email: "We will send a confirmation link to the new address. The current address remains active until confirmation."
+        pending_email: "Awaiting confirmation of {EMAIL}."
+        sso_email: "Your sign-in provider manages this email address."
         password_invitation: "The account holder will receive an email link to set their password."
         personal_data: "Personal"
         account_data: "Account"

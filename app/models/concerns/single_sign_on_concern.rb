@@ -12,11 +12,7 @@ module SingleSignOnConcern
 
     # For linked accounts, require the local provider both in the running process and in the database.
     def password_managed_by_sso?
-      return false if !password_invitation_pending? && (provider.blank? || provider == DatabaseProvider.name)
-      return true unless Rails.configuration.auth_provider.providable_type == DatabaseProvider.name
-
-      active_type = AuthProvider.where(status: 'active').pick(:providable_type)
-      active_type.present? && active_type != DatabaseProvider.name
+      (password_invitation_pending? || (provider.present? && provider != DatabaseProvider.name)) && AuthProvider.external_authentication_active?
     end
 
     def self.find_for_database_authentication(conditions)
@@ -52,6 +48,7 @@ module SingleSignOnConcern
 
       service = UserSetterService.new(self)
       service.assign_attibute(sso_mapping, data)
+      accept_sso_email if sso_mapping == 'user.email'
 
       return if mapped_from_sso&.include?(sso_mapping)
 
@@ -73,6 +70,7 @@ module SingleSignOnConcern
         raise DuplicateIndexError, "This #{active_provider.name} account is already linked to an existing user"
       end
 
+      discard_pending_local_email
       update(provider: auth.provider, uid: auth.uid, auth_token: nil, password_invitation_pending: false)
     end
 
@@ -82,6 +80,7 @@ module SingleSignOnConcern
       logger = SsoLogger.new
       logger.debug "[User::merge_from_sso] initiated for user_id=#{sso_user&.id}"
       # update the attributes to link the account to the sso account
+      discard_pending_local_email
       self.provider = sso_user.provider
       self.uid = sso_user.uid
 

@@ -13,6 +13,26 @@ class UserTest < ActiveSupport::TestCase
     assert u.statistic_profile.present?
   end
 
+  test 'confirming an address updates billing without rewriting an issued invoice' do
+    member = users(:user2)
+    invoice = member.invoices.first!
+    path = invoice.file
+    generated = !File.exist?(path)
+    invoice.regenerate_invoice_pdf if generated
+    digest = Digest::SHA256.file(path).hexdigest
+
+    member.update!(email: 'fm20-billing@example.test')
+    # A legacy billing profile may predate the current postal-address requirement.
+    member.invoicing_profile.address&.destroy!
+    Setting.set('address_required', true, users(:user1))
+    assert_empty User.confirm_by_token(member.reload.confirmation_token).errors
+    assert_equal 'fm20-billing@example.test', member.reload.email
+    assert_equal member.email, member.invoicing_profile.email
+    assert_equal digest, Digest::SHA256.file(path).hexdigest
+  ensure
+    FileUtils.rm_f(path) if generated
+  end
+
   test 'destroying a user invalidates all member exports and deletes their physical files' do
     admin = User.create!(username: 'admin_user', email: 'admin_user@fabmanager.com', password: 'Testpassword1$', password_confirmation: 'Testpassword1$',
                          profile_attributes: { first_name: 'admin', last_name: 'user', phone: '0123456789' },

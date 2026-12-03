@@ -34,4 +34,18 @@ class RegistrationsController < Devise::RegistrationsController
       respond_with resource
     end
   end
+
+  protected
+
+  # Devise's account update must apply the same SSO rules as the members API.
+  def update_resource(resource, params)
+    return false if params.key?(:email) && !resource.local_email_change_allowed?(params[:email])
+
+    if params[:password].present? && resource.password_managed_by_sso?
+      resource.errors.add(:password, I18n.t('members.cannot_change_sso_password'))
+      return false
+    end
+
+    super
+  end
 end

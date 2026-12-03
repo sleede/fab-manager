@@ -17,6 +17,8 @@ fr:
       unconfirmed: "Vous devez confirmer votre compte avant de continuer. Veuillez cliquer sur le lien sous le formulaire."
     mailer:
       confirmation_instructions:
+        change_subject: "Confirmez votre nouvelle adresse courriel"
+        change_instruction: "Confirmez cette adresse pour l’utiliser à la connexion et à la récupération du mot de passe. Ce lien expire dans trois jours."
         action: "Confirmer mon adresse e-mail"
         instruction: "Vous pouvez finaliser votre inscription en confirmant votre adresse e-mail. Veuillez cliquer sur le lien suivant :"
         subject: "Confirmation d'inscription"

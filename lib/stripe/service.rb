@@ -53,6 +53,10 @@ class Stripe::Service < Payment::Service
     res.status == 'canceled'
   end
 
+  def update_user_email(user_id)
+    StripeWorker.perform_async('update_customer_email', user_id)
+  end
+
   def create_user(user_id)
     StripeWorker.perform_async('create_stripe_customer', user_id)
   end

@@ -18,6 +18,8 @@ en:
       unconfirmed: "You have to confirm your account before continuing. Please click on the link below the form."
     mailer:
       confirmation_instructions:
+        change_subject: "Confirm your new email address"
+        change_instruction: "Confirm this address to use it for sign-in and password recovery. This link expires in three days."
         action: "Confirm my email address"
         instruction: "You can finalize your registration by confirming your email address. Please click on the following link:"
         subject: "Confirmation instructions"

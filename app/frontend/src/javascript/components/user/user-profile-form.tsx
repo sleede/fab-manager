@@ -58,6 +58,10 @@ export const UserProfileForm: React.FC<UserProfileFormProps> = ({ action, size, 
   const { handleSubmit, register, control, formState, setValue, reset } = useForm<User>({ defaultValues: { ...user } });
   const output = useWatch<User>({ control });
 
+  const emailPassword = React.useRef<HTMLInputElement>(null);
+  const changingEmail = action === 'update' && !!output.email && output.email.trim().toLowerCase() !== user.email;
+  const ownEmailChange = changingEmail && user.id === operator.id;
+
   const [isOrganization, setIsOrganization] = useState<boolean>(!_isNil(user.invoicing_profile_attributes.organization_attributes));
   const [isLocalDatabaseProvider, setIsLocalDatabaseProvider] = useState<boolean>(false);
   const [groups, setGroups] = useState<SelectOption<number>[]>([]);
@@ -140,6 +144,9 @@ export const UserProfileForm: React.FC<UserProfileFormProps> = ({ action, size, 
       if (action === 'create' || !data.password) {
         ['current_password', 'password', 'password_confirmation'].forEach(key => delete data[key]);
       }
+      if (ownEmailChange && !data.password) data.current_password = emailPassword.current?.value;
+      delete data.unconfirmed_email;
+      delete data.email_managed_by_sso;
       MemberAPI[action](data)
         .then(res => {
           reset(res);
@@ -154,6 +161,8 @@ export const UserProfileForm: React.FC<UserProfileFormProps> = ({ action, size, 
    * Check if the given field path should be disabled
    */
   const isDisabled = function (id: string) {
+    if (id === 'email' && (user.email_managed_by_sso ||
+      (operator.role === 'manager' && operator.id !== user.id && ['admin', 'manager'].includes(user.role)))) return true;
     // some fields may be reserved in edition for priviledged users
     if (UserFieldsReservedForPrivileged.includes(id) && !(new UserLib(operator).isPrivileged(user))) {
       return true;
@@ -258,6 +267,13 @@ export const UserProfileForm: React.FC<UserProfileFormProps> = ({ action, size, 
                      disabled={isDisabled}
                      formState={formState}
                      label={t('app.shared.user_profile_form.email_address')} />
+          {action === 'update' && user.email_managed_by_sso && <p>{t('app.shared.user_profile_form.sso_email')}</p>}
+          {output.unconfirmed_email && <p role="status">{t('app.shared.user_profile_form.pending_email', { EMAIL: output.unconfirmed_email })}</p>}
+          {changingEmail && <p>{t('app.shared.user_profile_form.confirm_new_email')}</p>}
+          {ownEmailChange && !output.password && <label>
+            {t('app.shared.user_profile_form.email_current_password')}
+            <input type="password" autoComplete="current-password" required ref={emailPassword} />
+          </label>}
           {isLocalDatabaseProvider && <div className="password">
             { action === 'update' && <ChangePassword register={register}
                                                      onError={onError}

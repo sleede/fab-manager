@@ -35,6 +35,7 @@ class SsoPasswordUpdateTest < ActionDispatch::IntegrationTest
     [@member, @admin].each do |operator|
       login_as(operator, scope: :user)
       assert_sso_password_refused
+      assert_devise_sso_password_refused if operator == @member
     end
 
     switch_provider(local_provider)
@@ -59,11 +60,17 @@ class SsoPasswordUpdateTest < ActionDispatch::IntegrationTest
     # SSO enabled in the database while this process still runs with the local configuration.
     switch_provider(external_provider)
     external_config = Rails.configuration.auth_provider
-    Rails.configuration.stub(:auth_provider, -> { local_config }) { assert_sso_password_refused }
+    Rails.configuration.stub(:auth_provider, -> { local_config }) do
+      assert_sso_password_refused
+      assert_devise_sso_password_refused
+    end
 
     # Local provider back in the database while this process still runs with the SSO configuration.
     switch_provider(local_provider)
-    Rails.configuration.stub(:auth_provider, -> { external_config }) { assert_sso_password_refused }
+    Rails.configuration.stub(:auth_provider, -> { external_config }) do
+      assert_sso_password_refused
+      assert_devise_sso_password_refused
+    end
   end
 
   test 'reactivating SSO disables local credentials and pending local reset links for linked accounts' do
@@ -133,6 +140,15 @@ class SsoPasswordUpdateTest < ActionDispatch::IntegrationTest
     change_member_password(current_password: @initial_password)
     assert_response :unprocessable_entity
     assert json_response(response.body)[:password].present?
+    assert @member.reload.valid_password?(@initial_password)
+  end
+
+  # Devise's own account update route (PUT /users) acts on the signed-in holder and must refuse the same change.
+  def assert_devise_sso_password_refused
+    put user_registration_path, params: { user: { password: 'Replacement123!', password_confirmation: 'Replacement123!',
+                                                  current_password: @initial_password } }, as: :json
+    assert_response :unprocessable_entity
+    assert json_response(response.body)[:errors][:password].present?
     assert @member.reload.valid_password?(@initial_password)
   end
 

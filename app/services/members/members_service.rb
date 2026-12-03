@@ -26,7 +26,7 @@ class Members::MembersService
       end
     end
 
-    return false unless handle_password(params, operator, current_password)
+    return false unless credentials_authorized?(params, operator, current_password)
 
     Members::MembersService.handle_organization(params)
 
@@ -199,6 +199,21 @@ class Members::MembersService
     true
   end
 
+  def credentials_authorized?(params, operator, current_password)
+    email = params[:email] || params['email']
+    email_change_authorized?(email, operator, current_password) && handle_password(params, operator, current_password)
+  end
+
+  def email_change_authorized?(email, operator, current_password)
+    return true if email.nil? || email.to_s.strip.downcase == member.email
+    return false unless member.local_email_change_allowed?(email)
+    return valid_current_password?(current_password) if operator == member
+    return true if operator&.admin? || (operator&.manager? && !member.privileged?)
+
+    member.errors.add(:email, I18n.t('members.email_update_forbidden'))
+    false
+  end
+
   def handle_password(params, operator, current_password = nil)
     current_password ||= params[:current_password]
 
@@ -229,6 +244,10 @@ class Members::MembersService
 
     return true if operator&.privileged? && operator.id != @member.id
 
+    valid_current_password?(current_password)
+  end
+
+  def valid_current_password?(current_password)
     if current_password.blank?
       @member.errors.add(:current_password, :blank)
       return false

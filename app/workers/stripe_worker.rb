@@ -14,16 +14,25 @@ class StripeWorker
 
   def create_stripe_customer(user_id)
     user = User.find(user_id)
-    customer = Stripe::Customer.create(
-      {
-        description: user.profile.full_name,
-        email: user.email
-      },
-      { api_key: Setting.get('stripe_secret_key') }
-    )
-    pgo = PaymentGatewayObject.find_or_initialize_by(item: user)
-    pgo.gateway_object = customer
-    pgo.save!
+    user.with_lock do
+      customer = Stripe::Customer.create(
+        { description: user.profile.full_name, email: user.email },
+        { api_key: Setting.get('stripe_secret_key') }
+      )
+      pgo = PaymentGatewayObject.find_or_initialize_by(item: user)
+      pgo.gateway_object = customer
+      pgo.save!
+    end
+  end
+
+  def update_customer_email(user_id)
+    user = User.find_by(id: user_id)
+    user&.with_lock do
+      customer = user.payment_gateway_object
+      next unless customer&.gateway_object_type == 'Stripe::Customer'
+
+      Stripe::Customer.update(customer.gateway_object_id, { email: user.email }, { api_key: Setting.get('stripe_secret_key') })
+    end
   end
 
   def delete_stripe_coupon(coupon_code)

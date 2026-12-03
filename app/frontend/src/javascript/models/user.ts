@@ -13,6 +13,8 @@ export interface User {
   id: number,
   username?: string,
   email: string,
+  unconfirmed_email?: string,
+  email_managed_by_sso?: boolean,
   group_id?: number,
   role?: UserRole
   name: string,

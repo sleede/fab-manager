@@ -1,7 +1,8 @@
 import { UserProfileForm } from '../../../../app/frontend/src/javascript/components/user/user-profile-form';
-import { render, waitFor, screen } from '@testing-library/react';
+import { fireEvent, render, waitFor, screen } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { members, admins } from '../../__fixtures__/users';
+import MemberAPI from '../../../../app/frontend/src/javascript/api/member';
 import { loginAs } from '../../__lib__/auth';
 
 describe('UserProfileForm', () => {
@@ -37,6 +38,52 @@ describe('UserProfileForm', () => {
     expect(screen.getByLabelText(/app.shared.user_profile_form.CAD_softwares_mastered/)).toBeInTheDocument();
     expect(screen.getByLabelText(/app.shared.user_profile_form.allow_public_profile/)).toBeInTheDocument();
     expect(screen.getByLabelText(/app.shared.user_profile_form.allow_newsletter/)).toBeInTheDocument();
+  });
+
+  test('a personal change submits the current password and displays the pending address', async () => {
+    const user = {
+      ...members[0],
+      username: 'fm20-test',
+      profile_attributes: { ...members[0].profile_attributes, phone: '0102030405' }
+    };
+    const address = 'fm20-form@example.test';
+    const update = jest.spyOn(MemberAPI, 'update').mockResolvedValue({ ...user, unconfirmed_email: address });
+    try {
+      loginAs(user);
+      render(<UserProfileForm action="update" user={user} operator={user} onError={onError} onSuccess={onSuccess} />);
+      await screen.findByLabelText(/user_profile_form.external_id/);
+      expect(screen.queryByLabelText(/email_current_password/)).toBeNull();
+      fireEvent.click(screen.getByLabelText(/gender_input.man/));
+      fireEvent.change(screen.getByLabelText(/date_of_birth/), { target: { value: '1990-01-01' } });
+      const email = screen.getByLabelText(/user_profile_form.email_address/);
+      fireEvent.change(email, { target: { value: address } });
+      fireEvent.change(screen.getByLabelText(/email_current_password/), { target: { value: 'synthetic-current' } });
+      fireEvent.submit(email.closest('form'));
+      await waitFor(() => expect(update).toHaveBeenCalledWith(expect.objectContaining({ email: address, current_password: 'synthetic-current' })));
+      await screen.findByText(/user_profile_form.pending_email/);
+      expect(email).toHaveValue(user.email);
+      expect(screen.queryByLabelText(/email_current_password/)).toBeNull();
+    } finally {
+      update.mockRestore();
+    }
+  });
+
+  test('staff can propose an address without entering the member password', async () => {
+    loginAs(admins[0]);
+    render(<UserProfileForm action="update" user={members[0]} operator={admins[0]} onError={onError} onSuccess={onSuccess} />);
+    await screen.findByLabelText(/user_profile_form.external_id/);
+    fireEvent.change(screen.getByLabelText(/user_profile_form.email_address/), { target: { value: 'fm20-staff@example.test' } });
+    expect(screen.getByText(/confirm_new_email/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/email_current_password/)).toBeNull();
+  });
+
+  test('the provider-managed address is read-only with an explanation', async () => {
+    const user = { ...members[0], email_managed_by_sso: true };
+    loginAs(user);
+    render(<UserProfileForm action="update" user={user} operator={user} onError={onError} onSuccess={onSuccess} />);
+    await screen.findByLabelText(/user_profile_form.external_id/);
+    expect(screen.getByLabelText(/user_profile_form.email_address/)).toBeDisabled();
+    expect(screen.getByText(/user_profile_form.sso_email/)).toBeInTheDocument();
   });
 
   test('admin should see the private note', async () => {

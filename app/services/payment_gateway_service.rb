@@ -32,6 +32,10 @@ class PaymentGatewayService
     @gateway.create_user(user_id)
   end
 
+  def update_user_email(user_id)
+    @gateway.update_user_email(user_id)
+  end
+
   def create_coupon(coupon_id)
     @gateway.create_coupon(coupon_id)
   end

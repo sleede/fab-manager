@@ -12,6 +12,8 @@ class Payment::Service
 
   def create_user(_user_id); end
 
+  def update_user_email(_user_id); end
+
   def create_coupon(_coupon_id); end
 
   def delete_coupon(_coupon_id); end

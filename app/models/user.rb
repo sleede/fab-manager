@@ -9,8 +9,11 @@ class User < ApplicationRecord
   include UserRessourcesConcern
   # Include default devise modules. Others available are:
   # :lockable, :timeoutable and :omniauthable
-  devise :database_authenticatable, :registerable, :recoverable, :rememberable, :trackable, :validatable,
-         :confirmable
+  # Register Confirmable first so Recoverable sees only an effective change of login address.
+  # In a single devise declaration the gem sorts its modules and invalidates reset links too early.
+  devise :database_authenticatable, :registerable, :confirmable
+  devise :recoverable, :rememberable, :trackable, :validatable
+  include EmailChangeConcern
   include AccountInvitationConcern
   rolify
 
@@ -64,7 +67,7 @@ class User < ApplicationRecord
 
   before_create :assign_default_role
   after_create :init_dependencies
-  after_update :update_invoicing_profile, if: :invoicing_data_was_modified?
+  after_update :sync_invoicing_email, if: :saved_change_to_email?
   after_update :update_statistic_profile, if: :statistic_data_was_modified?
   before_destroy :remove_orphan_drafts
   before_destroy :invalidate_member_exports
@@ -209,8 +212,11 @@ class User < ApplicationRecord
     end
   end
 
-  def invoicing_data_was_modified?
-    saved_change_to_email?
+  def sync_invoicing_email
+    # Only mirror the canonical login address. Legacy billing profiles may lack fields
+    # required for new profiles; the rest of their accounting data must stay untouched.
+    synced = invoicing_profile&.update_columns(email: email, updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
+    raise NoProfileError unless synced
   end
 
   def statistic_data_was_modified?
