@@ -3,7 +3,7 @@
 # A subscription extended for free, added to the shopping cart
 class CartItem::FreeExtension < CartItem::BaseItem
   belongs_to :customer_profile, class_name: 'InvoicingProfile'
-  belongs_to :subscription
+  belongs_to :subscription, class_name: '::Subscription'
 
   def customer
     statistic_profile.user

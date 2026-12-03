@@ -12,19 +12,21 @@ class Cart::CreateCartItemService
 
   def create(item)
     key = item.keys.filter { |k| %w[subscription reservation prepaid_pack free_extension].include?(k) }.first
+    # Only an object of attributes describes an item. Any other shape is a missing resource.
+    raise ActiveRecord::RecordNotFound unless key && item[key].is_a?(ActionController::Parameters)
+
+    attributes = item.require(key).permit!
     case key
-    when 'subscription', :subscription
-      subscription = create_subscription(item.require(:subscription).permit!)
+    when 'subscription'
+      subscription = create_subscription(attributes)
       update_reservations(subscription)
       subscription
-    when 'reservation', :reservation
-      create_reservation(item.require(:reservation).permit!)
-    when 'prepaid_pack', :prepaid_pack
-      create_prepaid_pack(item.require(:prepaid_pack).permit!)
-    when 'free_extension', :free_extension
-      create_free_extension(item.require(:free_extension).permit!)
-    else
-      raise NotImplementedError, "unknown item type #{item.keys.first}"
+    when 'reservation'
+      create_reservation(attributes)
+    when 'prepaid_pack'
+      create_prepaid_pack(attributes)
+    when 'free_extension'
+      create_free_extension(attributes)
     end
   end
 
@@ -47,8 +49,8 @@ class Cart::CreateCartItemService
   end
 
   def create_reservation(cart_item)
+    reservable = Cart::ResourceTypes.find_reservable(cart_item[:reservable_type], cart_item[:reservable_id])
     plan_info = subscription_info
-    reservable = cart_item[:reservable_type]&.constantize&.find(cart_item[:reservable_id])
     case reservable
     when Machine
       CartItem::MachineReservation.new(customer_profile: @customer.invoicing_profile,
@@ -78,8 +80,6 @@ class Cart::CreateCartItemService
                                      cart_item_reservation_slots_attributes: cart_item[:slots_reservations_attributes],
                                      plan: plan_info[:subscription]&.plan,
                                      new_subscription: plan_info[:new_subscription])
-    else
-      raise NotImplementedError, "unknown reservable type #{reservable}"
     end
   end
 
