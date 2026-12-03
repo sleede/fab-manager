@@ -2,6 +2,10 @@
 
 # Devise controller used for the "forgotten password" feature and to check the current's user password
 class PasswordsController < Devise::PasswordsController
+  prepend_before_action(only: :create) { throttle_authentication(:recovery, submitted_email) }
+  prepend_before_action(only: :update) { throttle_authentication(:link) }
+  prepend_before_action(only: :verify) { throttle_authentication(:verify) { current_user&.id } }
+
   def update
     super do |account|
       # Password setup can finish before email confirmation. Devise's automatic sign-in
@@ -19,6 +23,8 @@ class PasswordsController < Devise::PasswordsController
 
   # POST /password/verify
   def verify
+    return head :unauthorized unless current_user
+
     current_user.valid_password?(params[:password]) ? head(:ok) : head(:not_found)
   end
 

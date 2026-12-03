@@ -1,7 +1,15 @@
 
 Application.Controllers.controller('ApplicationController', ['$rootScope', '$scope', '$transitions', '$window', '$locale', '$timeout', 'Session', 'AuthService', 'Auth', '$uibModal', '$state', 'growl', 'Notification', '$interval', 'Setting', '_t', 'Version', 'Help', '$cookies',
   function ($rootScope, $scope, $transitions, $window, $locale, $timeout, Session, AuthService, Auth, $uibModal, $state, growl, Notification, $interval, Setting, _t, Version, Help, $cookies) {
-  /* PRIVATE STATIC CONSTANTS */
+    const showAuthRequestError = function (error) {
+      if ((error.status === 429 || error.status === 503) && error.data?.error) {
+        growl.error(error.data.error);
+      } else {
+        throw error;
+      }
+    };
+
+    /* PRIVATE STATIC CONSTANTS */
 
     // User's notifications will get refreshed every 30s
     const NOTIFICATIONS_CHECK_PERIOD = 30000;
@@ -239,6 +247,10 @@ Application.Controllers.controller('ApplicationController', ['$rootScope', '$sco
             return $http.put('/users/password.json', { user: $scope.user }).then(function (response) {
               $uibModalInstance.close(response.data?.sign_in_required);
             }).catch(function (data) {
+              if (data.data?.error) {
+                $scope.alerts.push({ msg: data.data.error, type: 'danger' });
+                return;
+              }
               angular.forEach(data.data.errors, function (v, k) {
                 angular.forEach(v, function (err) {
                   $scope.alerts.push({
@@ -474,7 +486,6 @@ Application.Controllers.controller('ApplicationController', ['$rootScope', '$sco
                 }
               }
               , function (error) {
-                console.error(`Authentication failed: ${JSON.stringify(error)}`);
                 $scope.alerts = [];
                 return $scope.alerts.push({
                   msg: error.data.error,
@@ -527,7 +538,7 @@ Application.Controllers.controller('ApplicationController', ['$rootScope', '$sco
                 $scope.sendReset = function () {
                   return $http.post('/users/password.json', { user: $scope.user }).then(function () {
                     $uibModalInstance.close();
-                  });
+                  }, showAuthRequestError);
                 };
               }]
             }).result.finally(null).then(function () {
@@ -543,7 +554,7 @@ Application.Controllers.controller('ApplicationController', ['$rootScope', '$sco
                 $scope.submitConfirmationNewForm = function () {
                   return $http.post('/users/confirmation.json', { user: $scope.user }).then(function () {
                     $uibModalInstance.close();
-                  });
+                  }, showAuthRequestError);
                 };
               }]
             }).result.finally(null).then(function () {

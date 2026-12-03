@@ -1,6 +1,6 @@
 # Account recovery
 
-**Forgot password** and the request for a new confirmation email give the same answer whatever address is entered. JSON requests receive `201` with `{}`. HTML requests are redirected to the sign-in page with a notice saying that instructions are sent if the address is eligible. The answer does not reveal whether an account uses the address (Devise `config.paranoid`).
+**Forgot password** and the request for a new confirmation email give the same answer whatever address is entered. Within the [authentication request limits](authentication_throttling.md), JSON requests receive `201` with `{}`. HTML requests are redirected to the sign-in page with a notice saying that instructions are sent if the address is eligible. The answer does not reveal whether an account uses the address (Devise `config.paranoid`).
 
 An email is sent only in the following cases:
 

@@ -3,6 +3,7 @@
 # Main controller for the backend application. All controllers inherits from it
 class ApplicationController < ActionController::Base
   include Pundit
+  include AuthenticationRateLimited
   # Prevent CSRF attacks by raising an exception.
   # For APIs, you may want to use :null_session instead.
   protect_from_forgery with: :exception

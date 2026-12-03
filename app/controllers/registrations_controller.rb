@@ -2,6 +2,8 @@
 
 # Handling a new user registration through the sign-up modal
 class RegistrationsController < Devise::RegistrationsController
+  before_action(only: :update) { throttle_authentication(:verify) { current_user&.id } }
+
   # POST /users.json
   def create
     # Is public registration allowed?

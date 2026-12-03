@@ -54,6 +54,17 @@ describe('application HTTP clients', () => {
     expect((await Authentication.logout()).status).toBe(204);
   });
 
+  test('distinguishes a wrong password from a retryable authentication error', async () => {
+    server.use(rest.post('/password/verify.json', (req, res, ctx) => res(ctx.status(404))));
+    expect(await Authentication.verifyPassword('fixture')).toBe(false);
+    for (const status of [429, 503]) {
+      server.use(rest.post('/password/verify.json', (req, res, ctx) => res(
+        ctx.status(status), ctx.set('Retry-After', '5'), ctx.json({ error: 'Try again in 5 seconds.' })
+      )));
+      await expect(Authentication.verifyPassword('fixture')).rejects.toBe('Try again in 5 seconds.');
+    }
+  });
+
   test('keeps the existing 304 response-interceptor contract', async () => {
     server.use(rest.get('/api/review', (req, res, ctx) => res(ctx.status(304))));
     expect((await apiClient.get('/api/review')).status).toBe(304);

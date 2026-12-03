@@ -5,6 +5,8 @@ class API::MembersController < API::APIController
   before_action :authenticate_user!, except: [:last_subscribed]
   before_action :set_member, only: %i[update destroy merge complete_tour update_role validate]
   before_action :set_operator, only: %i[show update create merge validate]
+  before_action(only: :update, if: :checking_own_password?) { throttle_authentication(:verify, current_user.id) }
+  before_action(only: :merge) { throttle_authentication(:link) }
   respond_to :json
 
   def index
@@ -210,6 +212,11 @@ class API::MembersController < API::APIController
   end
 
   private
+
+  def checking_own_password?
+    user = params[:user]
+    current_user == @member && user.is_a?(ActionController::Parameters) && user[:current_password].present?
+  end
 
   def set_member
     @member = User.find(params[:id])

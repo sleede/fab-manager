@@ -1,4 +1,7 @@
 en:
+  authentication_throttle:
+    too_many_requests: "Too many requests. Try again in %{seconds} seconds."
+    service_unavailable: "Authentication is temporarily unavailable. Try again in %{seconds} seconds."
   #subscription plan duration
   duration:
     year:

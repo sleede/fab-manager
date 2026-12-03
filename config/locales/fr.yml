@@ -1,4 +1,7 @@
 fr:
+  authentication_throttle:
+    too_many_requests: "Trop de demandes. Réessayez dans %{seconds} secondes."
+    service_unavailable: "L’authentification est temporairement indisponible. Réessayez dans %{seconds} secondes."
   #subscription plan duration
   duration:
     year:

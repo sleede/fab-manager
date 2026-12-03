@@ -2,6 +2,9 @@
 
 # Devise controller to handle validation of email addresses
 class ConfirmationsController < Devise::ConfirmationsController
+  prepend_before_action(only: :create) { throttle_authentication(:confirmation, submitted_email) }
+  prepend_before_action(only: :show) { throttle_authentication(:link) }
+
   # The path used after confirmation.
   def after_confirmation_path_for(_resource_name, resource)
     signed_in_root_path(resource)
