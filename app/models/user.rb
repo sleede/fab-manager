@@ -119,6 +119,10 @@ class User < ApplicationRecord
     super && is_active?
   end
 
+  def active_recovery_address?(address = email)
+    is_active? && self.class.email_regexp.match?(address.to_s)
+  end
+
   def need_completion?
     (Setting.get('gender_required') && statistic_profile.gender.nil?) ||
       profile.first_name.blank? || profile.last_name.blank? || username.blank? ||

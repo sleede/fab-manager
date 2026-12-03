@@ -21,10 +21,15 @@ module AccountInvitationConcern
   end
 
   def send_reset_password_instructions
+    return unless active_recovery_address?
+
+    return if password_managed_by_sso? && !password_invitation_pending?
     return super unless password_invitation_pending?
 
     pending = with_lock do
-      next false unless password_invitation_pending?
+      next false unless password_invitation_pending? && active_recovery_address?
+      # The existing migration invitation may be resent, but never a local reset under SSO.
+      next false if password_managed_by_sso? && (auth_token.blank? || AuthProvider.active.providable_type == DatabaseProvider.name)
 
       clear_reset_password_token
       save!(validate: false)

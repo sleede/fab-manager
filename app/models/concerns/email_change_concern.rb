@@ -29,7 +29,14 @@ module EmailChangeConcern
   end
 
   def resend_confirmation_instructions
-    with_lock { super }
+    with_lock do
+      next unless active_recovery_address?(unconfirmed_email.presence || email)
+      # #confirm would refuse this change. The initial confirmation stays available: linking
+      # an account to SSO does not confirm it, and the link is then its only way to sign in.
+      next if pending_reconfirmation? && email_managed_by_sso?
+
+      super
+    end
   end
 
   def confirm(args = {})

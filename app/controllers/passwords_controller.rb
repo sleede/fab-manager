@@ -2,14 +2,6 @@
 
 # Devise controller used for the "forgotten password" feature and to check the current's user password
 class PasswordsController < Devise::PasswordsController
-  # POST /users/password.json
-  def create
-    self.resource = resource_class.send_reset_password_instructions(resource_params)
-    yield resource if block_given?
-
-    respond_with({}, location: after_sending_reset_password_instructions_path_for(resource_name)) if successfully_sent?(resource)
-  end
-
   def update
     super do |account|
       # Password setup can finish before email confirmation. Devise's automatic sign-in
@@ -28,5 +20,13 @@ class PasswordsController < Devise::PasswordsController
   # POST /password/verify
   def verify
     current_user.valid_password?(params[:password]) ? head(:ok) : head(:not_found)
+  end
+
+  protected
+
+  # A user entry that is not an object gets the generic answer of a blank address instead of a 500.
+  def resource_params
+    attributes = super
+    attributes.is_a?(ActionController::Parameters) ? attributes : ActionController::Parameters.new
   end
 end
