@@ -2,6 +2,8 @@
 
 # Machine is an hardware equipment hosted in the Fablab that is available for reservation to the members
 class Machine < ApplicationRecord
+  include SanitizedDescription
+
   extend FriendlyId
   friendly_id :name, use: :slugged
 

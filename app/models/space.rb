@@ -4,6 +4,8 @@
 # It represents a physical place, in the Fablab, like a meeting room where multiple people will be able to work at
 # the same time.
 class Space < ApplicationRecord
+  include SanitizedDescription
+
   extend FriendlyId
   friendly_id :name, use: :slugged
   has_ancestry cache_depth: true

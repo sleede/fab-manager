@@ -68,7 +68,7 @@ const FabTextEditor: React.ForwardRefRenderFunction<FabTextEditorRef, FabTextEdi
       CharacterCount.configure({
         limit
       }),
-      Iframe,
+      ...(video ? [Iframe] : []),
       Image.configure({
         HTMLAttributes: {
           class: 'fab-text-editor-image'

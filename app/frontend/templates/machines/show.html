@@ -43,7 +43,7 @@
           <img ng-src="{{machine.machine_image_attributes.attachment_url}}" alt="{{machine.name}}" class="img-responsive">
         </div>
 
-        <p class="intro" ng-bind-html="machine.description | toTrusted"></p>
+        <div class="intro" ng-bind-html="machine.description"></div>
 
       </div>
 
@@ -57,7 +57,7 @@
         </div>
         <div class="widget-content no-bg wrapper">
           <h3></h3>
-          <p ng-bind-html="machine.spec | toTrusted"></p>
+          <p ng-bind-html="machine.spec"></p>
         </div>
       </div>
 

@@ -35,7 +35,7 @@
         </div>
 
         <h3 translate>{{ 'app.public.projects_show.project_description' }}</h3>
-        <p ng-bind-html="project.description | toTrusted"></p>
+        <p ng-bind-html="project.description"></p>
 
         <div class="article-steps">
           <div class="row article-step m-b-lg" ng-repeat="step in project.project_steps_attributes">
@@ -48,7 +48,7 @@
             </div>
             <div class="col-md-8" ng-class="{'col-md-12' : step.project_step_images_attributes.length > 1 || step.project_step_images_attributes.length == 0}">
 
-                <p ng-bind-html="step.description | toTrusted"></p>
+                <p ng-bind-html="step.description"></p>
             </div>
 
 

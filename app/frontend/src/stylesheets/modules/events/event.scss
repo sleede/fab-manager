@@ -25,6 +25,7 @@
         object-fit: cover;
       }
     }
+    &-excerpt { white-space: pre-line; }
     &-desc {
       padding: 15px 15px 30px;
       header {

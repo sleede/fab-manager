@@ -34,7 +34,7 @@
                     <img ng-src="{{space.space_image_attributes.attachment_url}}" alt="{{space.name}}" class="img-responsive">
                 </div>
 
-                <p class="intro" ng-bind-html="space.description | toTrusted"></p>
+                <div class="intro" ng-bind-html="space.description"></div>
 
             </div>
 
@@ -65,7 +65,7 @@
                 </div>
                 <div class="widget-content no-bg wrapper">
                     <h3></h3>
-                    <p ng-bind-html="space.characteristics | toTrusted"></p>
+                    <p ng-bind-html="space.characteristics"></p>
                 </div>
             </div>
 
