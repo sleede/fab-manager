@@ -1,3 +1,11 @@
+# Local files and nginx errors have no Rails nonce or application integrations.
+# Keep 304 responses paired with the security policy of their cached entity.
+map "$upstream_http_content_security_policy$upstream_http_content_security_policy_report_only:$status" $fabmanager_static_csp {
+  default "";
+  ":304" "";
+  ~^: "default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'self'; form-action 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'";
+}
+
 upstream puma {
   server fabmanager:3000;
 }
@@ -6,11 +14,23 @@ server {
   listen 80;
   server_name MAIN_DOMAIN;
   root /usr/src/app/public;
+  # Rails supplies the nonce-bearing policy for dynamic responses.
+  proxy_hide_header X-Content-Type-Options;
+  proxy_hide_header X-Frame-Options;
+  proxy_hide_header Referrer-Policy;
+  add_header X-Content-Type-Options nosniff always;
+  add_header X-Frame-Options SAMEORIGIN always;
+  add_header Referrer-Policy strict-origin always;
+  add_header Content-Security-Policy-Report-Only $fabmanager_static_csp always;
+
+  # A location-level add_header would cancel all server headers on older nginx.
+  set $pack_visibility "";
+  add_header Cache-Control $pack_visibility;
 
   location ^~ /packs/ {
     gzip_static on;
     expires max;
-    add_header Cache-Control public;
+    set $pack_visibility public;
   }
 
   try_files $uri/index.html $uri @puma;

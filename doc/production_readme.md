@@ -141,6 +141,8 @@ docker compose run --rm -e VAR1=xxx -e VAR2=xxx fabmanager bundle exec rails my:
 <a name="update-fab-manager"></a>
 ## Update Fab-manager
 
+For installations with a custom nginx or CDN configuration, apply the static response headers and verify Report-Only before enforcing the browser policy. [CSP deployment guide](content_security_policy.md)
+
 When a new version is available, follow this procedure to update Fab-manager in a production environment.
 You can subscribe to [this atom feed](https://github.com/sleede/fab-manager/releases.atom) to get notified when a new release comes out.
 

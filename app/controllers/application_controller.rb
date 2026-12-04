@@ -18,12 +18,25 @@ class ApplicationController < ActionController::Base
   # Returning 403 Forbidden if permission is denied
   rescue_from Pundit::NotAuthorizedError, with: :permission_denied
 
-  def index; end
+  def index
+    @payzen_endpoint = Setting.get('payzen_endpoint')
+    @active_provider = AuthProvider.active
+    return unless request.content_security_policy_nonce
+
+    policy = request.content_security_policy.clone
+    BrowserContentSecurityPolicy.application(policy, payzen: @payzen_endpoint, provider: @active_provider)
+    request.content_security_policy = policy
+  end
 
   def sso_redirect
     @authorization_token = request.query_parameters[:auth_token]
     @authentication_token = form_authenticity_token
     @active_provider = AuthProvider.active
+    return unless request.content_security_policy_nonce
+
+    policy = request.content_security_policy.clone
+    policy.form_action :self, *BrowserContentSecurityPolicy.sso_origins(@active_provider), *Rails.configuration.x.csp_origins.fetch(:form_action)
+    request.content_security_policy = policy
   end
 
   protected
