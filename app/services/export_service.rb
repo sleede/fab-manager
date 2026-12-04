@@ -23,6 +23,13 @@ class ExportService
       end
     end
 
+    def latest_export_after(exports, *timestamps)
+      last_update = timestamps.compact.max
+      # With no source timestamps, an existing export can still be current.
+      exports = exports.where('created_at > ?', last_update) if last_update
+      exports.order(created_at: :desc, id: :desc).first
+    end
+
     private
 
     def query_last_export(category, export_type, query = nil, key = nil, extension = nil)
@@ -34,39 +41,31 @@ class ExportService
     end
 
     def last_export_subscriptions(query, key, extension)
-      query_last_export('users', 'subscriptions', query, key, extension)
-        .where('created_at > ?', Subscription.maximum('updated_at'))
-        .order(created_at: :desc)
-        .first
+      exports = query_last_export('users', 'subscriptions', query, key, extension)
+      latest_export_after(exports, Subscription.maximum('updated_at'))
     end
 
     def last_export_reservations(query, key, extension)
-      query_last_export('users', 'reservations', query, key, extension)
-        .where('created_at > ?', Reservation.maximum('updated_at'))
-        .order(created_at: :desc)
-        .first
+      exports = query_last_export('users', 'reservations', query, key, extension)
+      latest_export_after(exports, Reservation.maximum('updated_at'))
     end
 
     def last_export_members(query, key, extension)
-      last_update = [
-        User.members.maximum('updated_at'),
-        Profile.where(user_id: User.members).maximum('updated_at'),
-        InvoicingProfile.where(user_id: User.members).maximum('updated_at'),
-        StatisticProfile.where(user_id: User.members).maximum('updated_at'),
-        Subscription.maximum('updated_at') || Time.current
-      ].max
-
-      query_last_export('users', 'members', query, key, extension)
-        .where('created_at > ?', last_update)
-        .order(created_at: :desc)
-        .first
+      members = User.members
+      exports = query_last_export('users', 'members', query, key, extension)
+      latest_export_after(
+        exports,
+        members.maximum('updated_at'),
+        Profile.where(user_id: members).maximum('updated_at'),
+        InvoicingProfile.where(user_id: members).maximum('updated_at'),
+        StatisticProfile.where(user_id: members).maximum('updated_at'),
+        Subscription.maximum('updated_at')
+      )
     end
 
     def last_export_availabilities(query, key, extension)
-      query_last_export('availabilities', 'index', query, key, extension)
-        .where('created_at > ?', [Availability.maximum('updated_at'), Reservation.maximum('updated_at')].max)
-        .order(created_at: :desc)
-        .first
+      exports = query_last_export('availabilities', 'index', query, key, extension)
+      latest_export_after(exports, Availability.maximum('updated_at'), Reservation.maximum('updated_at'))
     end
 
     def last_export_accounting(type, query, key, extension)

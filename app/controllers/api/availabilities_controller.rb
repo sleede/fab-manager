@@ -104,8 +104,8 @@ class API::AvailabilitiesController < API::APIController
   def export_availabilities
     authorize :export
 
-    export = Export.where(category: 'availabilities', export_type: 'index')
-                   .where('created_at > ?', Availability.maximum('updated_at')).last
+    exports = Export.where(category: 'availabilities', export_type: 'index')
+    export = ExportService.latest_export_after(exports, Availability.maximum('updated_at'))
     if export.nil? || !FileTest.exist?(export.file)
       @export = Export.new(category: 'availabilities', export_type: 'index', user: current_user)
       if @export.save
