@@ -23,14 +23,36 @@ class ExportService
       end
     end
 
+    def request_availabilities(user)
+      export, ready = AvailabilityExportRevision.with_current_lock do |revision|
+        ready = last_export_availabilities(nil, nil, nil, revision)
+        next [ready, true] if ready
+
+        pending = query_last_export('availabilities', 'index', nil, nil, 'xlsx')
+                  .where(query: nil, key: nil, user: user, availability_revision: revision, availability_generated_at: nil)
+                  .first_or_create
+        [pending, false]
+      end
+      # A reused request may have lost its job (worker killed, queue flushed); deliveries are idempotent.
+      AvailabilitiesExportWorker.perform_async(export.id) if !ready && export.persisted? && !export.previously_new_record?
+      [export, ready]
+    end
+
+    def downloadable?(export)
+      return false unless export && File.file?(export.file)
+      return true unless export.category == 'availabilities' && export.export_type == 'index'
+
+      export.availability_generated_at? && export.availability_revision == AvailabilityExportRevision.current
+    end
+
+    private
+
     def latest_export_after(exports, *timestamps)
       last_update = timestamps.compact.max
       # With no source timestamps, an existing export can still be current.
       exports = exports.where('created_at > ?', last_update) if last_update
       exports.order(created_at: :desc, id: :desc).first
     end
-
-    private
 
     def query_last_export(category, export_type, query = nil, key = nil, extension = nil)
       export = Export.where(category: category, export_type: export_type)
@@ -63,9 +85,11 @@ class ExportService
       )
     end
 
-    def last_export_availabilities(query, key, extension)
-      exports = query_last_export('availabilities', 'index', query, key, extension)
-      latest_export_after(exports, Availability.maximum('updated_at'), Reservation.maximum('updated_at'))
+    def last_export_availabilities(query, key, extension, revision = AvailabilityExportRevision.current)
+      exports = query_last_export('availabilities', 'index', query, key, extension || 'xlsx')
+                .where(availability_revision: revision).where.not(availability_generated_at: nil)
+      export = latest_export_after(exports)
+      export if export && File.file?(export.file)
     end
 
     def last_export_accounting(type, query, key, extension)

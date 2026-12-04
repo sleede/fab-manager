@@ -25,6 +25,13 @@ class Export < ApplicationRecord
     "#{export_type}-#{id}_#{created_at.strftime('%d%m%Y')}.#{extension}"
   end
 
+  def discard_unpublished_availabilities!
+    with_lock { destroy! unless availability_generated_at? }
+  rescue ActiveRecord::RecordNotFound
+    # Another failed delivery already discarded the request.
+    nil
+  end
+
   private
 
   def generate_and_send_export
@@ -34,12 +41,20 @@ class Export < ApplicationRecord
     when 'users'
       UsersExportWorker.perform_async(id)
     when 'availabilities'
-      AvailabilitiesExportWorker.perform_async(id)
+      enqueue_availabilities
     when 'accounting'
       AccountingExportWorker.perform_async(id)
     else
       raise NoMethodError, "Unknown export service for #{category}/#{export_type}"
     end
+  end
+
+  def enqueue_availabilities
+    AvailabilitiesExportWorker.perform_async(id)
+  rescue Redis::BaseError
+    # An unavailable queue must not leave an export waiting for a job that was never queued.
+    discard_unpublished_availabilities!
+    raise
   end
 
   def delete_physical_file

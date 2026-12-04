@@ -17,12 +17,13 @@ class API::ExportsController < API::APIController
                   'application/octet-stream'
                 end
 
+    # The link of a completed export keeps delivering the snapshot it announced, even after newer data.
     if FileTest.exist?(@export.file)
       send_file Rails.root.join(@export.file),
                 type: mime_type,
                 disposition: 'attachment'
     else
-      render text: I18n.t('errors.messages.export_not_found'), status: :not_found
+      render plain: I18n.t('errors.messages.export_not_found'), status: :not_found
     end
   end
 
@@ -31,10 +32,10 @@ class API::ExportsController < API::APIController
 
     export = ExportService.last_export("#{params[:category]}/#{params[:type]}", params[:query], params[:key], params[:extension])
 
-    if export.nil? || !FileTest.exist?(export.file)
-      render json: { exists: false, id: nil }, status: :ok
-    else
+    if ExportService.downloadable?(export)
       render json: { exists: true, id: export.id }, status: :ok
+    else
+      render json: { exists: false, id: nil }, status: :ok
     end
   end
 

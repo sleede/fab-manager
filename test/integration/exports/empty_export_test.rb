@@ -9,6 +9,7 @@ class Exports::EmptyExportTest < ActionDispatch::IntegrationTest
   setup do
     login_as(users(:user1), scope: :user)
     Role.find_by!(name: 'member').users.clear
+    ActiveRecord::Base.connection.execute('SET CONSTRAINTS availability_export_changed IMMEDIATE')
     # Clear the fixture sources and their foreign-key dependents inside the test transaction.
     ActiveRecord::Base.connection.execute('TRUNCATE subscriptions, reservations, availabilities CASCADE')
     @export_files = []

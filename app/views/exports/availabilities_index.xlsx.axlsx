@@ -23,7 +23,9 @@ wb.add_worksheet(name: ExcelService.name_safe(t('export_availabilities.machines'
         end_at = a.start_at + (i * slot_duration).minutes + slot_duration.minutes
         reservations = 0
         if a.slots&.map(&:start_at)&.include? start_at
-          reservations = Reservation.where(reservable: m).includes(:slots).where('slots.id' => a.slots, 'slots.start_at' => start_at).count
+          reservations = Reservation.where(reservable: m).joins(:slots)
+                                    .where(slots: { availability_id: a.id, start_at: start_at },
+                                           slots_reservations: { canceled_at: nil }).distinct.count
         end
 
         data = [
@@ -61,7 +63,7 @@ wb.add_worksheet(name: ExcelService.name_safe(t('export_availabilities.trainings
       I18n.l(a.start_at, format: '%A').capitalize,
       print_slot(a.start_at, a.end_at),
       a.trainings.first.name,
-      a.reservations.count,
+      a.reservations.where(slots_reservations: { canceled_at: nil }).count,
       a.nb_total_places
     ]
     styles = [date, nil, nil, nil, nil, nil]
@@ -88,7 +90,7 @@ if Setting.get('spaces_module')
       ((a.end_at - a.start_at) / slot_duration.minutes).to_i.times do |i|
         start_at = a.start_at + (i * slot_duration).minutes
         end_at = a.start_at + (i * slot_duration).minutes + slot_duration.minutes
-        reservations = a.slots_reservations.where(slots: { start_at: start_at }).count
+        reservations = a.slots_reservations.where(canceled_at: nil, slots: { start_at: start_at }).count
 
         data = [
           start_at.to_date,
@@ -125,7 +127,7 @@ wb.add_worksheet(name: ExcelService.name_safe(t('export_availabilities.events'))
       I18n.l(a.start_at, format: '%A').capitalize,
       print_slot(a.start_at, a.end_at),
       a.event.title,
-      a.reservations.map(&:nb_reserve_places).reduce(:+) || 0,
+      a.reservations.where(slots_reservations: { canceled_at: nil }).sum(:nb_reserve_places),
       a.nb_total_places
     ]
     styles = [date, nil, nil, nil, nil, nil]

@@ -60,6 +60,47 @@ COMMENT ON EXTENSION unaccent IS 'text search dictionary that removes accents';
 
 
 --
+-- Name: advance_availability_export_revision(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.advance_availability_export_revision() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP <> 'TRUNCATE' THEN
+    IF TG_TABLE_NAME = 'settings' THEN
+      IF NOT (
+        (TG_OP <> 'DELETE' AND NEW.name IN ('slot_duration', 'spaces_module', 'main_color')) OR
+        (TG_OP <> 'INSERT' AND OLD.name IN ('slot_duration', 'spaces_module', 'main_color'))
+      ) THEN
+        RETURN NULL;
+      END IF;
+    ELSIF TG_TABLE_NAME = 'history_values' THEN
+      IF NOT EXISTS (
+        SELECT 1 FROM settings
+        WHERE name IN ('slot_duration', 'spaces_module', 'main_color')
+        AND ((TG_OP <> 'DELETE' AND id = NEW.setting_id) OR (TG_OP <> 'INSERT' AND id = OLD.setting_id))
+      ) THEN
+        RETURN NULL;
+      END IF;
+    END IF;
+  END IF;
+
+  -- Deferred triggers in one commit share a statement timestamp. Update the
+  -- revision row only once, even when many rows or input tables changed.
+  IF current_setting('fabmanager.availability_export_statement', true) = statement_timestamp()::text THEN
+    RETURN NULL;
+  END IF;
+  PERFORM set_config('fabmanager.availability_export_statement', statement_timestamp()::text, true);
+
+  INSERT INTO availability_export_revisions (id, revision) VALUES (1, 1)
+  ON CONFLICT (id) DO UPDATE SET revision = availability_export_revisions.revision + 1;
+  RETURN NULL;
+END;
+$$;
+
+
+--
 -- Name: f_unaccent(text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -487,6 +528,35 @@ CREATE SEQUENCE public.availabilities_id_seq
 --
 
 ALTER SEQUENCE public.availabilities_id_seq OWNED BY public.availabilities.id;
+
+
+--
+-- Name: availability_export_revisions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.availability_export_revisions (
+    id integer NOT NULL,
+    revision bigint DEFAULT 0 NOT NULL
+);
+
+
+--
+-- Name: availability_export_revisions_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.availability_export_revisions_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: availability_export_revisions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.availability_export_revisions_id_seq OWNED BY public.availability_export_revisions.id;
 
 
 --
@@ -1380,7 +1450,9 @@ CREATE TABLE public.exports (
     updated_at timestamp without time zone NOT NULL,
     user_id integer,
     key character varying,
-    extension character varying DEFAULT 'xlsx'::character varying
+    extension character varying DEFAULT 'xlsx'::character varying,
+    availability_revision bigint,
+    availability_generated_at timestamp(6) without time zone
 );
 
 
@@ -4639,6 +4711,13 @@ ALTER TABLE ONLY public.availabilities ALTER COLUMN id SET DEFAULT nextval('publ
 
 
 --
+-- Name: availability_export_revisions id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.availability_export_revisions ALTER COLUMN id SET DEFAULT nextval('public.availability_export_revisions_id_seq'::regclass);
+
+
+--
 -- Name: availability_tags id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -5536,6 +5615,14 @@ ALTER TABLE ONLY public.auth_providers
 
 ALTER TABLE ONLY public.availabilities
     ADD CONSTRAINT availabilities_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: availability_export_revisions availability_export_revisions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.availability_export_revisions
+    ADD CONSTRAINT availability_export_revisions_pkey PRIMARY KEY (id);
 
 
 --
@@ -7991,6 +8078,188 @@ CREATE RULE chained_elements_upd_protect AS
 
 
 --
+-- Name: availabilities availability_export_changed; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER availability_export_changed AFTER INSERT OR DELETE OR UPDATE OF available_type, start_at, end_at, slot_duration, nb_total_places ON public.availabilities DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE PROCEDURE public.advance_availability_export_revision();
+
+
+--
+-- Name: events availability_export_changed; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER availability_export_changed AFTER INSERT OR DELETE OR UPDATE OF availability_id, title ON public.events DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE PROCEDURE public.advance_availability_export_revision();
+
+
+--
+-- Name: history_values availability_export_changed; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER availability_export_changed AFTER INSERT OR DELETE OR UPDATE OF setting_id, value, created_at ON public.history_values DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE PROCEDURE public.advance_availability_export_revision();
+
+
+--
+-- Name: machines availability_export_changed; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER availability_export_changed AFTER INSERT OR DELETE OR UPDATE OF name ON public.machines DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE PROCEDURE public.advance_availability_export_revision();
+
+
+--
+-- Name: machines_availabilities availability_export_changed; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER availability_export_changed AFTER INSERT OR DELETE OR UPDATE OF availability_id, machine_id ON public.machines_availabilities DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE PROCEDURE public.advance_availability_export_revision();
+
+
+--
+-- Name: reservations availability_export_changed; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER availability_export_changed AFTER INSERT OR DELETE OR UPDATE OF reservable_type, reservable_id, nb_reserve_places ON public.reservations DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE PROCEDURE public.advance_availability_export_revision();
+
+
+--
+-- Name: settings availability_export_changed; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER availability_export_changed AFTER INSERT OR DELETE OR UPDATE OF name ON public.settings DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE PROCEDURE public.advance_availability_export_revision();
+
+
+--
+-- Name: slots availability_export_changed; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER availability_export_changed AFTER INSERT OR DELETE OR UPDATE OF availability_id, start_at ON public.slots DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE PROCEDURE public.advance_availability_export_revision();
+
+
+--
+-- Name: slots_reservations availability_export_changed; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER availability_export_changed AFTER INSERT OR DELETE OR UPDATE OF slot_id, reservation_id, canceled_at ON public.slots_reservations DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE PROCEDURE public.advance_availability_export_revision();
+
+
+--
+-- Name: spaces availability_export_changed; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER availability_export_changed AFTER INSERT OR DELETE OR UPDATE OF name ON public.spaces DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE PROCEDURE public.advance_availability_export_revision();
+
+
+--
+-- Name: spaces_availabilities availability_export_changed; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER availability_export_changed AFTER INSERT OR DELETE OR UPDATE OF availability_id, space_id ON public.spaces_availabilities DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE PROCEDURE public.advance_availability_export_revision();
+
+
+--
+-- Name: trainings availability_export_changed; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER availability_export_changed AFTER INSERT OR DELETE OR UPDATE OF name ON public.trainings DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE PROCEDURE public.advance_availability_export_revision();
+
+
+--
+-- Name: trainings_availabilities availability_export_changed; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER availability_export_changed AFTER INSERT OR DELETE OR UPDATE OF availability_id, training_id ON public.trainings_availabilities DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE PROCEDURE public.advance_availability_export_revision();
+
+
+--
+-- Name: availabilities availability_export_truncated; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER availability_export_truncated AFTER TRUNCATE ON public.availabilities FOR EACH STATEMENT EXECUTE PROCEDURE public.advance_availability_export_revision();
+
+
+--
+-- Name: events availability_export_truncated; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER availability_export_truncated AFTER TRUNCATE ON public.events FOR EACH STATEMENT EXECUTE PROCEDURE public.advance_availability_export_revision();
+
+
+--
+-- Name: history_values availability_export_truncated; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER availability_export_truncated AFTER TRUNCATE ON public.history_values FOR EACH STATEMENT EXECUTE PROCEDURE public.advance_availability_export_revision();
+
+
+--
+-- Name: machines availability_export_truncated; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER availability_export_truncated AFTER TRUNCATE ON public.machines FOR EACH STATEMENT EXECUTE PROCEDURE public.advance_availability_export_revision();
+
+
+--
+-- Name: machines_availabilities availability_export_truncated; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER availability_export_truncated AFTER TRUNCATE ON public.machines_availabilities FOR EACH STATEMENT EXECUTE PROCEDURE public.advance_availability_export_revision();
+
+
+--
+-- Name: reservations availability_export_truncated; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER availability_export_truncated AFTER TRUNCATE ON public.reservations FOR EACH STATEMENT EXECUTE PROCEDURE public.advance_availability_export_revision();
+
+
+--
+-- Name: settings availability_export_truncated; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER availability_export_truncated AFTER TRUNCATE ON public.settings FOR EACH STATEMENT EXECUTE PROCEDURE public.advance_availability_export_revision();
+
+
+--
+-- Name: slots availability_export_truncated; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER availability_export_truncated AFTER TRUNCATE ON public.slots FOR EACH STATEMENT EXECUTE PROCEDURE public.advance_availability_export_revision();
+
+
+--
+-- Name: slots_reservations availability_export_truncated; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER availability_export_truncated AFTER TRUNCATE ON public.slots_reservations FOR EACH STATEMENT EXECUTE PROCEDURE public.advance_availability_export_revision();
+
+
+--
+-- Name: spaces availability_export_truncated; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER availability_export_truncated AFTER TRUNCATE ON public.spaces FOR EACH STATEMENT EXECUTE PROCEDURE public.advance_availability_export_revision();
+
+
+--
+-- Name: spaces_availabilities availability_export_truncated; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER availability_export_truncated AFTER TRUNCATE ON public.spaces_availabilities FOR EACH STATEMENT EXECUTE PROCEDURE public.advance_availability_export_revision();
+
+
+--
+-- Name: trainings availability_export_truncated; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER availability_export_truncated AFTER TRUNCATE ON public.trainings FOR EACH STATEMENT EXECUTE PROCEDURE public.advance_availability_export_revision();
+
+
+--
+-- Name: trainings_availabilities availability_export_truncated; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER availability_export_truncated AFTER TRUNCATE ON public.trainings_availabilities FOR EACH STATEMENT EXECUTE PROCEDURE public.advance_availability_export_revision();
+
+
+--
 -- Name: projects projects_search_content_trigger; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -9384,6 +9653,7 @@ INSERT INTO "schema_migrations" (version) VALUES
 ('20250819143916'),
 ('20250904090534'),
 ('20261202000001'),
-('20261202000002');
+('20261202000002'),
+('20261204000001');
 
 

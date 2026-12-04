@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.0].define(version: 2026_12_02_000002) do
+ActiveRecord::Schema[7.0].define(version: 2026_12_04_000001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "fuzzystrmatch"
   enable_extension "pg_trgm"
@@ -139,6 +139,10 @@ ActiveRecord::Schema[7.0].define(version: 2026_12_02_000002) do
     t.integer "nb_periods"
     t.datetime "end_date", precision: nil
     t.integer "slot_duration"
+  end
+
+  create_table "availability_export_revisions", id: :serial, force: :cascade do |t|
+    t.bigint "revision", default: 0, null: false
   end
 
   create_table "availability_tags", id: :serial, force: :cascade do |t|
@@ -428,6 +432,8 @@ ActiveRecord::Schema[7.0].define(version: 2026_12_02_000002) do
     t.integer "user_id"
     t.string "key"
     t.string "extension", default: "xlsx"
+    t.bigint "availability_revision"
+    t.datetime "availability_generated_at"
     t.index ["user_id"], name: "index_exports_on_user_id"
   end
 
