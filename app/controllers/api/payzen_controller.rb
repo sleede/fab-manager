@@ -53,6 +53,8 @@ class API::PayzenController < API::PaymentsController
   def create_payment
     cart = shopping_cart
     amount = debit_amount(cart)
+    return render json: { error: 'No card payment is due' }, status: :unprocessable_entity if amount[:amount].zero?
+
     @id = PayZen::Helper.generate_ref(params[:cart_items], params[:customer_id])
 
     client = PayZen::Charge.new

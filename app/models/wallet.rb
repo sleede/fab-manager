@@ -13,19 +13,21 @@ class Wallet < ApplicationRecord
 
   delegate :user, to: :invoicing_profile
 
+  def debit_amount_in_cents(total_in_cents)
+    [amount_in_cents, total_in_cents].min
+  end
+
   def credit(amount)
-    if amount.is_a?(Numeric) && amount >= 0
-      self.amount = (BigDecimal(self.amount.to_s) + BigDecimal(amount.to_s)).to_f
-      return save
-    end
-    false
+    return false unless amount.is_a?(Numeric) && amount.finite? && amount >= 0
+
+    self[:amount] += cents_for(amount)
+    save
   end
 
   def debit(amount)
-    if amount.is_a?(Numeric) && amount >= 0
-      self.amount = (BigDecimal(self.amount.to_s) - BigDecimal(amount.to_s)).to_f
-      return save
-    end
-    false
+    return false unless amount.is_a?(Numeric) && amount.finite? && amount >= 0
+
+    self[:amount] -= cents_for(amount)
+    save
   end
 end
