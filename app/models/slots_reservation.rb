@@ -3,7 +3,7 @@
 # SlotsReservation is the relation table between a Slot and a Reservation.
 # It holds detailed data about a Reservation for the attached Slot.
 class SlotsReservation < ApplicationRecord
-  belongs_to :slot
+  belongs_to :slot, touch: true
   belongs_to :reservation
   has_one :cart_item_reservation_slot, class_name: 'CartItem::ReservationSlot', dependent: :nullify
 
