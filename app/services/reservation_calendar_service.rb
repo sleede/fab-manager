@@ -55,34 +55,16 @@ class ReservationCalendarService
 
     reservations.find_each do |reservation|
       reservation.slots_reservations.each do |slots_reservation|
-        description = user_name(slots_reservation.reservation)
-        description += " (#{I18n.t('app.admin.calendar.cancelled')})" if slots_reservation.canceled_at
         cal.event do |e|
           e.dtstart     = slots_reservation.slot.start_at
           e.dtend       = slots_reservation.slot.end_at
           e.summary     = slots_reservation.reservation.reservable.name
-          e.description = description
           e.uid         = "#{reservable_type}-#{slots_reservation.reservation.reservable.id}-#{slots_reservation.slot.start_at.to_i}@fabmanager"
           e.status      = slots_reservation.canceled_at ? 'CANCELLED' : 'CONFIRMED'
           e.sequence    = slots_reservation.reservation.updated_at.to_i
           e.last_modified = slots_reservation.reservation.updated_at
         end
       end
-      # reservation.grouped_slots.each do |_date, daily_groups|
-      #   daily_groups.each do |start_time, group_slots|
-      #     slots_not_canceled = Slot.where(id: group_slots).includes(:slots_reservations)
-      #                              .where(slots_reservations: { canceled_at: nil }).order(:start_at)
-      #     start_at = slots_not_canceled.present? ? slots_not_canceled.first.start_at : start_time
-      #     cal.event do |e|
-      #       e.dtstart     = start_at
-      #       e.dtend       = slots_not_canceled.present? ? slots_not_canceled.last.end_at : group_slots.last[:end_at]
-      #       e.summary     = reservation.reservable.name
-      #       e.description = user_name(reservation)
-      #       e.uid         = "#{reservable_type}-#{reservation.reservable.id}-#{start_at.to_i}@fabmanager"
-      #       e.status      = slots_not_canceled.present? ? 'CONFIRMED' : 'CANCELLED'
-      #     end
-      #   end
-      # end
     end
   end
 
@@ -96,7 +78,6 @@ class ReservationCalendarService
         e.dtstart     = reservation.slots.first.start_at
         e.dtend       = reservation.slots.last.end_at
         e.summary     = reservation.reservable.name
-        e.description = reservations_not_canceled.map { |r| user_name(r) }.join('\n')
         e.uid         = "#{reservable_type}-#{reservation.reservable_id}-#{reservation.slots.first.start_at.to_i}@fabmanager"
         e.status      = reservations_not_canceled.present? ? 'CONFIRMED' : 'CANCELLED'
         e.sequence    = reservations.size
@@ -115,23 +96,12 @@ class ReservationCalendarService
         e.dtstart     = reservation.slots.first.start_at
         e.dtend       = reservation.slots.last.end_at
         e.summary     = reservation.reservable.title
-        e.description = build_event_description(reservations_not_canceled)
+        e.description = "#{I18n.t('statistics.tickets_number')}: #{reservations_not_canceled.sum(&:total_booked_seats)}"
         e.uid         = "#{reservable_type}-#{reservation.reservable_id}-#{reservation.slots.first.start_at.to_i}@fabmanager"
         e.status      = reservations_not_canceled.present? ? 'CONFIRMED' : 'CANCELLED'
         e.sequence    = reservations.size
         e.last_modified = reservations.last.updated_at
       end
     end
-  end
-
-  def build_event_description(reservations)
-    reservations.map do |r|
-      places = r.nb_reserve_places + (r.tickets.map(&:booked).reduce(:+) || 0)
-      "#{user_name(r)} (#{places} places)"
-    end.join('\n')
-  end
-
-  def user_name(reservation)
-    reservation.user&.profile&.full_name || 'Unknown User'
   end
 end
