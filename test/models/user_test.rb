@@ -55,11 +55,14 @@ class UserTest < ActiveSupport::TestCase
     File.write(file_path, 'dummy content')
     assert File.exist?(file_path)
 
-    # When the member is destroyed, the admin's export must be destroyed and its file deleted
-    assert_difference 'Export.count', -1 do
+    # When the member is destroyed, the admin's export must be destroyed and its file deleted,
+    # together with every other cache that can identify a member (statistics fixtures included).
+    assert_difference 'Export.count', -Export.personal_data.count do
       member.destroy
     end
 
+    assert_not Export.exists?(export.id)
+    assert_empty Export.personal_data
     refute File.exist?(file_path)
   end
 end

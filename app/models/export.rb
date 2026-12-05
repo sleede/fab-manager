@@ -4,14 +4,31 @@
 class Export < ApplicationRecord
   require 'fileutils'
 
+  MEMBER_EXPORT_TYPES = %w[members reservations subscriptions].freeze
+  MEMBER_EXPORT_LOCK = "hashtext('fabmanager.member_exports')"
+
   belongs_to :user
 
   validates :category, presence: true
   validates :export_type, presence: true
   validates :user, presence: true
 
+  # Regenerable caches that can hold a member's name, email or phone: member lists and statistics.
+  scope :personal_data, lambda {
+    where(category: 'users', export_type: MEMBER_EXPORT_TYPES).or(where(category: 'statistics'))
+  }
+
+  before_create :register_member_export, if: :personal_data?
   after_commit :generate_and_send_export, on: [:create]
-  before_destroy :delete_physical_file
+  after_destroy_commit :delete_physical_file
+
+  def self.invalidate_member_exports!
+    transaction do
+      # Concurrent requests either commit before this scan or start their jobs after deletion commits.
+      connection.execute("SELECT pg_advisory_xact_lock(#{MEMBER_EXPORT_LOCK})")
+      personal_data.find_each(&:destroy!)
+    end
+  end
 
   def file
     dir = "exports/#{category}/#{export_type}"
@@ -25,6 +42,10 @@ class Export < ApplicationRecord
     "#{export_type}-#{id}_#{created_at.strftime('%d%m%Y')}.#{extension}"
   end
 
+  def personal_data?
+    category == 'statistics' || (category == 'users' && MEMBER_EXPORT_TYPES.include?(export_type))
+  end
+
   def discard_unpublished_availabilities!
     with_lock { destroy! unless availability_generated_at? }
   rescue ActiveRecord::RecordNotFound
@@ -33,6 +54,10 @@ class Export < ApplicationRecord
   end
 
   private
+
+  def register_member_export
+    self.class.connection.execute("SELECT pg_advisory_xact_lock_shared(#{MEMBER_EXPORT_LOCK})")
+  end
 
   def generate_and_send_export
     case category
@@ -59,7 +84,10 @@ class Export < ApplicationRecord
 
   def delete_physical_file
     path = Rails.root.join(file)
-    File.delete(path) if File.exist?(path)
+    File.delete(path)
+  rescue Errno::ENOENT
+    # Pending exports have no file yet.
+    nil
   rescue StandardError => e
     Rails.logger.error("Failed to delete export file #{path}: #{e.message}")
   end

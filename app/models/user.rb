@@ -70,7 +70,7 @@ class User < ApplicationRecord
   after_update :sync_invoicing_email, if: :saved_change_to_email?
   after_update :update_statistic_profile, if: :statistic_data_was_modified?
   before_destroy :remove_orphan_drafts
-  before_destroy :invalidate_member_exports
+  before_destroy :invalidate_member_exports, prepend: true
   after_commit :create_gateway_customer, on: [:create]
   after_commit :notify_admin_when_user_is_created, on: :create
 
@@ -272,6 +272,6 @@ class User < ApplicationRecord
   end
 
   def invalidate_member_exports
-    Export.where(category: 'users', export_type: 'members').destroy_all
+    Export.invalidate_member_exports!
   end
 end
