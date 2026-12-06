@@ -3,6 +3,7 @@ import { fireEvent, render, waitFor, screen } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { members, admins } from '../../__fixtures__/users';
 import MemberAPI from '../../../../app/frontend/src/javascript/api/member';
+import SettingAPI from '../../../../app/frontend/src/javascript/api/setting';
 import { loginAs } from '../../__lib__/auth';
 
 describe('UserProfileForm', () => {
@@ -84,6 +85,51 @@ describe('UserProfileForm', () => {
     await screen.findByLabelText(/user_profile_form.external_id/);
     expect(screen.getByLabelText(/user_profile_form.email_address/)).toBeDisabled();
     expect(screen.getByText(/user_profile_form.sso_email/)).toBeInTheDocument();
+  });
+
+  test.each([['', true], ['   ', true], ['', false]])('completion with address "%s" (required: %s)', async (value, required) => {
+    const user = {
+      ...members[0],
+      username: 'postal-fixture',
+      profile_attributes: { ...members[0].profile_attributes, phone: '0102030405' },
+      invoicing_profile_attributes: { ...members[0].invoicing_profile_attributes, address_attributes: undefined }
+    };
+    const complete = jest.fn();
+    const settings = jest.spyOn(SettingAPI, 'query').mockResolvedValue(new Map([
+      ['address_required', String(required)],
+      ['external_id', 'true'],
+      ['gender_required', 'true'],
+      ['birthday_required', 'true']
+    ]));
+    const update = jest.spyOn(MemberAPI, 'update').mockResolvedValue({ ...user, need_completion: false });
+    try {
+      loginAs(user);
+      render(<UserProfileForm action="update" user={user} operator={user} onError={onError} onSuccess={complete} />);
+      await screen.findByLabelText(/user_profile_form.external_id/);
+      fireEvent.click(screen.getByLabelText(/gender_input.man/));
+      fireEvent.change(screen.getByLabelText(/date_of_birth/), { target: { value: '1990-01-01' } });
+      const address = screen.getByLabelText(/user_profile_form.address$/);
+      const form = address.closest('form');
+
+      if (required) {
+        fireEvent.change(address, { target: { value } });
+        fireEvent.submit(form);
+        await screen.findByText('app.public.common.address_is_required');
+        expect(update).not.toHaveBeenCalled();
+        expect(complete).not.toHaveBeenCalled();
+        fireEvent.change(address, { target: { value: '12 Test Street' } });
+      }
+
+      fireEvent.submit(form);
+      await waitFor(() => expect(complete).toHaveBeenCalledWith(expect.objectContaining({ need_completion: false })));
+      expect(update).toHaveBeenCalledTimes(1);
+      if (required) {
+        expect(update.mock.calls[0][0].invoicing_profile_attributes.address_attributes.address).toBe('12 Test Street');
+      }
+    } finally {
+      settings.mockRestore();
+      update.mockRestore();
+    }
   });
 
   test('admin should see the private note', async () => {

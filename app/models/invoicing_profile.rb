@@ -48,7 +48,8 @@ class InvoicingProfile < ApplicationRecord
 
   before_validation :set_external_id_nil
   validates :external_id, uniqueness: true, allow_blank: true
-  validates :address, presence: true, if: -> { Setting.get('address_required') }
+  # The SSO callback can save an incomplete account before the member completes the form.
+  validate :require_address, if: -> { Setting.get('address_required') && validation_context != :account_initialization }
 
   def full_name
     # if first_name or last_name is nil, the empty string will be used as a temporary replacement
@@ -66,6 +67,10 @@ class InvoicingProfile < ApplicationRecord
   end
 
   private
+
+  def require_address
+    errors.add(:address, :blank) if address&.address.blank? || address.marked_for_destruction?
+  end
 
   def set_external_id_nil
     self.external_id = nil if external_id.blank?

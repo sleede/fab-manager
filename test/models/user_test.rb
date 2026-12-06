@@ -13,6 +13,33 @@ class UserTest < ActiveSupport::TestCase
     assert u.statistic_profile.present?
   end
 
+  test 'address completion and billing validity follow the requirement for missing, blank and filled addresses' do
+    member = User.new(username: 'address-check', email: 'address-check@example.test', password: 'ValidPassword123!',
+                      group: Group.first, profile: Profile.new(first_name: 'Postal', last_name: 'Fixture', phone: '0123456789'),
+                      statistic_profile: StatisticProfile.new(gender: true, birthday: Date.new(1990, 1, 1)))
+    admin = users(:user1)
+
+    [false, true].each do |required|
+      Setting.set('address_required', required, admin)
+      member.invoicing_profile = nil
+      assert_equal required, member.need_completion?, 'missing billing profile'
+      member.build_invoicing_profile
+      assert_equal required, member.need_completion?, 'missing address record'
+
+      [nil, '', '   '].each do |address|
+        member.invoicing_profile.build_address(address: address)
+        assert_equal required, member.need_completion?, "address value: #{address.inspect}"
+        assert_equal !required, member.invoicing_profile.valid?, "billing validity for #{address.inspect}"
+      end
+
+      member.invoicing_profile.address.address = '12 Test Street'
+      assert_equal false, member.need_completion?
+      assert member.invoicing_profile.valid?
+      member.invoicing_profile.address.mark_for_destruction
+      assert_equal !required, member.invoicing_profile.valid?, 'address marked for destruction'
+    end
+  end
+
   test 'confirming an address updates billing without rewriting an issued invoice' do
     member = users(:user2)
     invoice = member.invoices.first!

@@ -42,9 +42,11 @@ class Members::MembersService
     @member.prepare_account_invitation
 
     # setup the attached profiles (invoicing & statistics)
-    @member.invoicing_profile.email = params[:email]
-    @member.invoicing_profile.first_name = params[:profile_attributes][:first_name]
-    @member.invoicing_profile.last_name = params[:profile_attributes][:last_name]
+    @member.invoicing_profile&.assign_attributes(
+      email: params[:email],
+      first_name: params[:profile_attributes][:first_name],
+      last_name: params[:profile_attributes][:last_name]
+    )
     @member.statistic_profile.group_id = params[:group_id]
     @member.statistic_profile.role_id = Role.find_or_create_by!(name: 'member').id
 

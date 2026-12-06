@@ -68,6 +68,9 @@ export const UserProfileForm: React.FC<UserProfileFormProps> = ({ action, size, 
   const [termsAndConditions, setTermsAndConditions] = useState<CustomAsset>(null);
   const [profileCustomFields, setProfileCustomFields] = useState<ProfileCustomField[]>([]);
   const [fieldsSettings, setFieldsSettings] = useState<Map<SettingName, string>>(new Map());
+  const addressRequired = fieldsSettings.get('address_required') === 'true';
+  // Share the translated address error with the local registration form.
+  const addressRequiredMessage = t('app.public.common.address_is_required', { ns: 'public' }); // eslint-disable-line fabmanager/scoped-translation
   const [isSuccessfullySubmitted, setIsSuccessfullySubmitted] = React.useState<boolean>(false);
 
   useEffect(() => {
@@ -243,7 +246,10 @@ export const UserProfileForm: React.FC<UserProfileFormProps> = ({ action, size, 
             <FormInput id="invoicing_profile_attributes.address_attributes.address"
                        register={register}
                        disabled={isDisabled}
-                       rules={{ required: fieldsSettings.get('address_required') === 'true' }}
+                       rules={{
+                         required: addressRequired && addressRequiredMessage,
+                         validate: address => !addressRequired || (typeof address === 'string' && address.trim().length > 0) || addressRequiredMessage
+                       }}
                        formState={formState}
                        label={t('app.shared.user_profile_form.address')} />
           </div>

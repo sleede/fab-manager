@@ -92,6 +92,7 @@ class User < ApplicationRecord
 
   validates :username, presence: true, uniqueness: true, length: { maximum: 70 }
   validate :password_complexity
+  validates :invoicing_profile, presence: true, on: :create, if: -> { Setting.get('address_required') }
 
   scope :active, -> { where(is_active: true) }
   scope :without_subscription, -> { includes(statistic_profile: [:subscriptions]).where(subscriptions: { statistic_profile_id: nil }) }
@@ -129,7 +130,7 @@ class User < ApplicationRecord
       email.blank? || encrypted_password.blank? || group_id.nil? ||
       (Setting.get('birthday_required') && statistic_profile.birthday.blank?) ||
       (Setting.get('phone_required') && profile.phone.blank?) ||
-      (Setting.get('address_required') && invoicing_profile&.address&.address&.blank?)
+      (!!Setting.get('address_required') && invoicing_profile&.address&.address.blank?)
   end
 
   def self.mapping
@@ -229,12 +230,8 @@ class User < ApplicationRecord
 
   def init_dependencies
     if invoicing_profile.nil?
-      ip = InvoicingProfile.create!(
-        user: self,
-        email: email,
-        first_name: first_name,
-        last_name: last_name
-      )
+      ip = build_invoicing_profile(email: email, first_name: first_name, last_name: last_name)
+      ip.save!(context: :account_initialization)
     else
       update_invoicing_profile
     end
