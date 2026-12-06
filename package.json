@@ -20,7 +20,8 @@
     "test": "jest",
     "test:dependencies": "node --test test/security/javascript_dependencies_test.cjs",
     "test:build-dependencies": "node --test test/security/build_dependencies_test.cjs",
-    "test:http-dependencies": "node --test test/security/http_client_dependencies_test.cjs"
+    "test:http-dependencies": "node --test test/security/http_client_dependencies_test.cjs",
+    "test:analytics-consent": "node --test test/security/analytics_consent_test.cjs"
   },
   "license": "AGPL-3.0-only",
   "devDependencies": {
