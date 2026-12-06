@@ -8,6 +8,9 @@ class StatisticWorker
   def perform
     return unless Setting.get('statistics_module')
 
+    Reservation.where(statistics_pending: true).in_batches do |batch|
+      batch.pluck(:id).each { |id| ReservationStatisticsWorker.perform_async(id) }
+    end
     Statistics::BuilderService.generate_statistic
   end
 end

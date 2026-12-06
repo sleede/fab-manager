@@ -3316,7 +3316,8 @@ CREATE TABLE public.reservations (
     reservable_id integer,
     nb_reserve_places integer,
     statistic_profile_id integer,
-    reservation_context_id bigint
+    reservation_context_id bigint,
+    statistics_pending boolean
 );
 
 
@@ -7332,6 +7333,13 @@ CREATE INDEX index_payment_schedules_on_wallet_transaction_id ON public.payment_
 
 
 --
+-- Name: index_pending_reservation_statistics; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_pending_reservation_statistics ON public.reservations USING btree (id) WHERE statistics_pending;
+
+
+--
 -- Name: index_plan_limitations_on_limitable_type_and_limitable_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -9654,6 +9662,7 @@ INSERT INTO "schema_migrations" (version) VALUES
 ('20250904090534'),
 ('20261202000001'),
 ('20261202000002'),
-('20261204000001');
+('20261204000001'),
+('20261205000001');
 
 

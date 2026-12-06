@@ -15,6 +15,7 @@ class Statistics::CleanerService
           client.delete_by_query(
             index: model.index_name,
             type: model.document_type,
+            conflicts: Statistics::Builders::ReservationsBuilderService::MODELS.key?(o) ? 'proceed' : 'abort',
             body: {
               query: {
                 terms: {

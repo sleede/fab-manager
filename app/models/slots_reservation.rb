@@ -16,6 +16,9 @@ class SlotsReservation < ApplicationRecord
   after_update :update_event_nb_free_places, if: :canceled?
   after_update :remove_from_places_cache, if: :canceled?
 
+  after_update :mark_statistics_pending, if: :canceled?
+  after_update_commit :enqueue_statistics, if: :canceled?
+
   before_destroy :remove_from_places_cache
 
   def set_ex_start_end_dates_attrs
@@ -34,6 +37,17 @@ class SlotsReservation < ApplicationRecord
 
   def canceled?
     saved_change_to_canceled_at?
+  end
+
+  def mark_statistics_pending
+    Reservation.where(id: reservation_id).update_all(statistics_pending: true) # rubocop:disable Rails/SkipsModelValidations
+  end
+
+  def enqueue_statistics
+    ReservationStatisticsWorker.perform_async(reservation_id)
+  rescue StandardError => e
+    # The nightly worker also dispatches committed pending rows if Redis was unavailable.
+    Rails.logger.error("Could not enqueue statistics for reservation #{reservation_id}: #{e.class}")
   end
 
   def update_event_nb_free_places

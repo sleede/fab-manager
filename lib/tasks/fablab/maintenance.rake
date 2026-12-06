@@ -113,6 +113,12 @@ namespace :fablab do
       end
     end
 
+    desc 'Repair reservation statistics after cancellation (dry run by default; APPLY=1, optional RESERVATION_ID)'
+    task repair_canceled_reservation_statistics: :environment do
+      id = Integer(ENV.fetch('RESERVATION_ID'), 10) if ENV.key?('RESERVATION_ID')
+      Statistics::ReservationRepairService.run(reservation_id: id, apply: ENV['APPLY'] == '1')
+    end
+
     desc 'regenerate statistics'
     task :regenerate_statistics, %i[year month] => :environment do |_task, args|
       exit unless Setting.get('statistics_module')

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.0].define(version: 2026_12_04_000001) do
+ActiveRecord::Schema[7.0].define(version: 2026_12_05_000001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "fuzzystrmatch"
   enable_extension "pg_trgm"
@@ -1096,6 +1096,8 @@ ActiveRecord::Schema[7.0].define(version: 2026_12_04_000001) do
     t.integer "nb_reserve_places"
     t.integer "statistic_profile_id"
     t.bigint "reservation_context_id"
+    t.boolean "statistics_pending"
+    t.index ["id"], name: "index_pending_reservation_statistics", where: "statistics_pending"
     t.index ["reservable_type", "reservable_id"], name: "index_reservations_on_reservable_type_and_reservable_id"
     t.index ["reservation_context_id"], name: "index_reservations_on_reservation_context_id"
     t.index ["statistic_profile_id"], name: "index_reservations_on_statistic_profile_id"
