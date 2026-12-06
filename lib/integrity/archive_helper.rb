@@ -11,7 +11,7 @@ class Integrity::ArchiveHelper
       if AccountingPeriod.count.positive?
         last_period = AccountingPeriod.order(start_at: :desc).first
         Rails.logger.info "Checking invoices footprints from #{last_period.end_at}. This may take a while..."
-        Invoice.where('created_at > ?', last_period.end_at).order(:id).each do |i|
+        Invoice.where('created_at >= ?', last_period.document_range.end).order(:id).each do |i|
           next if i.check_footprint
 
           i.debug_footprint
@@ -43,6 +43,7 @@ class Integrity::ArchiveHelper
           start_at: p.start_at,
           end_at: p.end_at,
           closed_at: p.closed_at,
+          boundary_time_zone: p.boundary_time_zone,
           closed_by: p.closed_by
         )
       end
@@ -63,6 +64,7 @@ class Integrity::ArchiveHelper
           start_at: p[:start_at],
           end_at: p[:end_at],
           closed_at: p[:closed_at],
+          boundary_time_zone: p[:boundary_time_zone],
           closed_by: p[:closed_by]
         )
       end

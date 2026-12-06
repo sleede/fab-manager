@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.0].define(version: 2026_12_05_000001) do
+ActiveRecord::Schema[7.0].define(version: 2026_12_06_000001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "fuzzystrmatch"
   enable_extension "pg_trgm"
@@ -58,6 +58,7 @@ ActiveRecord::Schema[7.0].define(version: 2026_12_05_000001) do
     t.integer "period_total"
     t.integer "perpetual_total"
     t.string "footprint"
+    t.string "boundary_time_zone"
   end
 
   create_table "addresses", id: :serial, force: :cascade do |t|

@@ -243,7 +243,8 @@ CREATE TABLE public.accounting_periods (
     updated_at timestamp without time zone NOT NULL,
     period_total integer,
     perpetual_total integer,
-    footprint character varying
+    footprint character varying,
+    boundary_time_zone character varying
 );
 
 
@@ -8077,6 +8078,15 @@ CREATE RULE accounting_periods_upd_protect AS
 
 
 --
+-- Name: accounting_periods accounting_periods_zone_protect; Type: RULE; Schema: public; Owner: -
+--
+
+CREATE RULE accounting_periods_zone_protect AS
+    ON UPDATE TO public.accounting_periods
+   WHERE ((new.boundary_time_zone)::text IS DISTINCT FROM (old.boundary_time_zone)::text) DO INSTEAD NOTHING;
+
+
+--
 -- Name: chained_elements chained_elements_upd_protect; Type: RULE; Schema: public; Owner: -
 --
 
@@ -9663,6 +9673,7 @@ INSERT INTO "schema_migrations" (version) VALUES
 ('20261202000001'),
 ('20261202000002'),
 ('20261204000001'),
-('20261205000001');
+('20261205000001'),
+('20261206000001');
 
 

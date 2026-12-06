@@ -72,7 +72,7 @@ namespace :fablab do
   def not_closed(klass)
     if AccountingPeriod.count.positive?
       last_period = AccountingPeriod.order(start_at: :desc).first
-      klass.where('created_at > ?', last_period.end_at)
+      klass.where('created_at >= ?', last_period.document_range.end)
     else
       klass
     end

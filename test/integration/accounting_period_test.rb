@@ -106,6 +106,17 @@ class AccountingPeriodTest < ActionDispatch::IntegrationTest
     assert_equal (period_end + 1.day).to_s, resp[:last_end_date]
   end
 
+  test 'the first closing starts on the local date of the first invoice' do
+    Time.use_zone('America/Montreal') do
+      AccountingPeriod.delete_all
+      Invoice.order(:created_at).first.update!(created_at: Time.utc(2011, 7, 1, 3, 30))
+
+      get '/api/accounting_periods/last_closing_end'
+      assert_response :success
+      assert_equal '2011-06-30', json_response(response.body).fetch(:last_end_date)
+    end
+  end
+
   test 'download the archive' do
     period_id = AccountingPeriod.first.id
     get "/api/accounting_periods/#{period_id}/archive"
@@ -122,5 +133,8 @@ class AccountingPeriodTest < ActionDispatch::IntegrationTest
     # Check the periods
     periods = json_response(response.body)
     assert_equal AccountingPeriod.count, periods.length
+    legacy = periods.find { |period| period[:id] == accounting_periods(:period2015).id }
+    assert_equal Time.utc(2015, 1, 1), Time.iso8601(legacy.fetch(:starts_at))
+    assert_equal Time.utc(2016, 1, 1), Time.iso8601(legacy.fetch(:ends_before))
   end
 end

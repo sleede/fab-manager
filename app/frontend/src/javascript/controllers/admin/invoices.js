@@ -14,6 +14,13 @@
  */
 'use strict';
 
+const moment = require('moment-timezone');
+
+// The API supplies the actual instants used when each period was closed.
+const isDateClosed = (date, periods) => periods.some(period =>
+  moment(date).isBetween(period.starts_at, period.ends_before, undefined, '[)')
+);
+
 /**
  * Controller used in the admin invoices listing page
  */
@@ -468,14 +475,7 @@ Application.Controllers.controller('InvoicesController', ['$scope', '$state', 'I
      * @param date {Date} date to test
      * @returns {boolean} true if closed, false otherwise
      */
-    $scope.isDateClosed = function (date) {
-      for (const period of closedPeriods) {
-        if (moment(date).isBetween(moment.utc(period.start_at).startOf('day'), moment.utc(period.end_at).endOf('day'), null, '[]')) {
-          return true;
-        }
-      }
-      return false;
-    };
+    $scope.isDateClosed = date => isDateClosed(date, closedPeriods);
 
     /**
      * Return the name of the operator that creates the invoice
@@ -955,14 +955,7 @@ Application.Controllers.controller('AvoirModalController', ['$scope', '$uibModal
      * @param date {Date} date to test
      * @returns {boolean} true if closed, false otherwise
      */
-    $scope.isDateClosed = function (date) {
-      for (const period of closedPeriods) {
-        if (moment(date).isBetween(moment.utc(period.start_at).startOf('day'), moment.utc(period.end_at).endOf('day'), null, '[]')) {
-          return true;
-        }
-      }
-      return false;
-    };
+    $scope.isDateClosed = date => isDateClosed(date, closedPeriods);
 
     /* PRIVATE SCOPE */
 
@@ -994,9 +987,11 @@ Application.Controllers.controller('AvoirModalController', ['$scope', '$uibModal
  */
 Application.Controllers.controller('ClosePeriodModalController', ['$scope', '$uibModalInstance', '$window', '$sce', 'Invoice', 'AccountingPeriod', 'periods', 'lastClosingEnd', 'dialogs', 'growl', '_t',
   function ($scope, $uibModalInstance, $window, $sce, Invoice, AccountingPeriod, periods, lastClosingEnd, dialogs, growl, _t) {
-    const YESTERDAY = moment.utc({ h: 0, m: 0, s: 0, ms: 0 }).subtract(1, 'day').toDate();
-    const LAST_CLOSING = moment.utc(lastClosingEnd.last_end_date).toDate();
-    const MAX_END = moment.utc(lastClosingEnd.last_end_date).add(1, 'year').subtract(1, 'day').toDate();
+    // The picker represents civil dates at browser-local midnight.
+    const labToday = moment.tz(Fablab.timezone).format('YYYY-MM-DD');
+    const YESTERDAY = moment(labToday).subtract(1, 'day').toDate();
+    const LAST_CLOSING = moment(lastClosingEnd.last_end_date).toDate();
+    const MAX_END = moment(LAST_CLOSING).add(1, 'year').subtract(1, 'day').toDate();
 
     /* PUBLIC SCOPE */
 
@@ -1053,7 +1048,7 @@ Application.Controllers.controller('ClosePeriodModalController', ['$scope', '$ui
                 msg: $sce.trustAsHtml(
                   _t(
                     'app.admin.invoices.confirm_close_START_END',
-                    { START: moment.utc($scope.period.start_at).format('LL'), END: moment.utc($scope.period.end_at).format('LL') }
+                    { START: moment($scope.period.start_at).format('LL'), END: moment($scope.period.end_at).format('LL') }
                   ) +
                   '<br/><br/><strong>' +
                   _t('app.admin.invoices.period_must_match_fiscal_year') +
@@ -1069,8 +1064,8 @@ Application.Controllers.controller('ClosePeriodModalController', ['$scope', '$ui
           AccountingPeriod.save(
             {
               accounting_period: {
-                start_at: moment.utc($scope.period.start_at).toDate(),
-                end_at: moment.utc($scope.period.end_at).endOf('day').toDate()
+                start_at: moment($scope.period.start_at).format('YYYY-MM-DD'),
+                end_at: moment($scope.period.end_at).format('YYYY-MM-DD')
               }
             },
             function (resp) {

@@ -29,7 +29,7 @@ namespace :fablab do
       if AccountingPeriod.count.positive?
         last_period = AccountingPeriod.order(start_at: :desc).first
         puts "Regenerating from #{last_period.end_at}..."
-        Invoice.where('created_at > ?', last_period.end_at).order(:id).find_each(&:chain_record)
+        Invoice.where('created_at >= ?', last_period.document_range.end).order(:id).find_each(&:chain_record)
       else
         puts '(Re)generating all footprint...'
         Invoice.order(:id).find_each(&:chain_record)
@@ -48,7 +48,7 @@ namespace :fablab do
       if AccountingPeriod.count.positive?
         last_period = AccountingPeriod.order(start_at: :desc).first
         puts "Regenerating from #{last_period.end_at}..."
-        InvoiceItem.where('created_at > ?', last_period.end_at).order(:id).find_each(&:chain_record)
+        InvoiceItem.where('created_at >= ?', last_period.document_range.end).order(:id).find_each(&:chain_record)
       else
         puts '(Re)generating all footprint...'
         InvoiceItem.order(:id).find_each(&:chain_record)
@@ -79,7 +79,7 @@ namespace :fablab do
       if AccountingPeriod.count.positive?
         last_period = AccountingPeriod.order(start_at: :desc).first
         puts "Regenerating from #{last_period.end_at}..."
-        PaymentSchedule.where('created_at > ?', last_period.end_at).order(:id).find_each(&:chain_record)
+        PaymentSchedule.where('created_at >= ?', last_period.document_range.end).order(:id).find_each(&:chain_record)
       else
         puts '(Re)generating all footprint...'
         PaymentSchedule.order(:id).find_each(&:chain_record)
@@ -98,7 +98,7 @@ namespace :fablab do
       if AccountingPeriod.count.positive?
         last_period = AccountingPeriod.order(start_at: :desc).first
         puts "Regenerating from #{last_period.end_at}..."
-        PaymentScheduleItem.where('created_at > ?', last_period.end_at).order(:id).find_each(&:chain_record)
+        PaymentScheduleItem.where('created_at >= ?', last_period.document_range.end).order(:id).find_each(&:chain_record)
       else
         puts '(Re)generating all footprint...'
         PaymentScheduleItem.order(:id).find_each(&:chain_record)
@@ -117,7 +117,7 @@ namespace :fablab do
       if AccountingPeriod.count.positive?
         last_period = AccountingPeriod.order(start_at: :desc).first
         puts "Regenerating from #{last_period.end_at}..."
-        PaymentScheduleObject.where('created_at > ?', last_period.end_at).order(:id).find_each(&:chain_record)
+        PaymentScheduleObject.where('created_at >= ?', last_period.document_range.end).order(:id).find_each(&:chain_record)
       else
         puts '(Re)generating all footprint...'
         PaymentScheduleObject.order(:id).find_each(&:chain_record)
