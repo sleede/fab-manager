@@ -7,6 +7,7 @@ class User < ApplicationRecord
   include SingleSignOnConcern
   include UserRoleConcern
   include UserRessourcesConcern
+  include UserActivityConcern
   # Include default devise modules. Others available are:
   # :lockable, :timeoutable and :omniauthable
   # Register Confirmable first so Recoverable sees only an effective change of login address.
@@ -96,7 +97,6 @@ class User < ApplicationRecord
   scope :without_subscription, -> { includes(statistic_profile: [:subscriptions]).where(subscriptions: { statistic_profile_id: nil }) }
   scope :with_subscription, -> { joins(statistic_profile: [:subscriptions]) }
   scope :not_confirmed, -> { where(confirmed_at: nil) }
-  scope :inactive_for_3_years, -> { where('users.last_sign_in_at < ?', 3.years.ago) }
   scope :not_validated, -> { where(validated_at: nil) }
   scope :supporting_documents_reminder_not_sent, -> { where(supporting_documents_reminder_sent_at: nil) }
 
