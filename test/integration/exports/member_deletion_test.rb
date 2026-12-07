@@ -25,6 +25,7 @@ class Exports::MemberDeletionTest < ActionDispatch::IntegrationTest
   end
 
   teardown do
+    Warden.test_reset!
     FileUtils.rm_f(@files)
   end
 
