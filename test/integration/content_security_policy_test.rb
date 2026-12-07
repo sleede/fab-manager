@@ -47,6 +47,9 @@ class ContentSecurityPolicyTest < ActionDispatch::IntegrationTest
   end
 
   test 'the SSO bridge pairs its nonced script with the form destinations of the active provider' do
+    config_path = Rails.root.join('config/auth_provider.yml')
+    previous_file = config_path.binread if config_path.exist?
+    previous_provider = Rails.configuration.auth_provider
     provider = AuthProvider.create!(name: 'Bridge fixture', providable_type: 'OAuth2Provider',
                                     providable_attributes: { base_url: 'https://identity.example.test/api', token_endpoint: '/token',
                                                              authorization_endpoint: 'https://login.example.test/authorize',
@@ -69,6 +72,9 @@ class ContentSecurityPolicyTest < ActionDispatch::IntegrationTest
     assert_not_includes directives.fetch('script-src'), "'unsafe-eval'"
     assert_match %r{/users/auth/oauth2-bridge-fixture\?auth_token=fixture-token\z}, page.at_css('form#redirect-form')['action']
     assert_equal ["'self'", 'https://identity.example.test', 'https://login.example.test'], directives.fetch('form-action')
+  ensure
+    Rails.configuration.auth_provider = previous_provider
+    previous_file ? config_path.binwrite(previous_file) : FileUtils.rm_f(config_path)
   end
 
   test 'optional integrations widen only the application directives their browser code uses' do
