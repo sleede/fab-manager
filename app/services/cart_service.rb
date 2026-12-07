@@ -149,7 +149,7 @@ class CartService
   end
 
   def reservable_from_hash(cart_item, plan_info)
-    reservable = cart_item[:reservable_type]&.constantize&.find(cart_item[:reservable_id])
+    reservable = Cart::ResourceTypes.find_reservable(cart_item[:reservable_type], cart_item[:reservable_id])
     case reservable
     when Machine
       CartItem::MachineReservation.new(customer_profile: @customer.invoicing_profile,
@@ -183,9 +183,6 @@ class CartService
                                      plan: plan_info[:plan],
                                      new_subscription: plan_info[:new_subscription],
                                      reservation_context_id: cart_item[:reservation_context_id])
-    else
-      Rails.logger.warn "the reservable #{reservable} is not implemented"
-      raise NotImplementedError
     end
   end
 

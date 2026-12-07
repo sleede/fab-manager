@@ -27,6 +27,7 @@ class CreateCartItemTest < ActionDispatch::IntegrationTest
     resource = res[:type].classify.constantize.find(res[:id])
     assert resource.is_a? CartItem::Subscription
     assert_equal plan, resource.plan
+    assert_added_to_cart(res)
   end
 
   test 'create a machine reservation' do
@@ -38,7 +39,7 @@ class CreateCartItemTest < ActionDispatch::IntegrationTest
            order_token: @order.token,
            reservation: {
              reservable_id: machine.id,
-             reservable_type: 'Machine',
+             reservable_type: '::Machine',
              slots_reservations_attributes: [
                { slot_id: slots&.last&.id }
              ]
@@ -53,6 +54,7 @@ class CreateCartItemTest < ActionDispatch::IntegrationTest
     resource = res[:type].classify.constantize.find(res[:id])
     assert resource.is_a? CartItem::MachineReservation
     assert_equal machine, resource.reservable
+    assert_added_to_cart(res)
   end
 
   test 'create a space reservation' do
@@ -77,6 +79,7 @@ class CreateCartItemTest < ActionDispatch::IntegrationTest
     resource = res[:type].classify.constantize.find(res[:id])
     assert resource.is_a? CartItem::SpaceReservation
     assert_equal space, resource.reservable
+    assert_added_to_cart(res)
   end
 
   test 'create a training reservation' do
@@ -101,6 +104,7 @@ class CreateCartItemTest < ActionDispatch::IntegrationTest
     resource = res[:type].classify.constantize.find(res[:id])
     assert resource.is_a? CartItem::TrainingReservation
     assert_equal training, resource.reservable
+    assert_added_to_cart(res)
   end
 
   test 'create an event reservation' do
@@ -127,10 +131,12 @@ class CreateCartItemTest < ActionDispatch::IntegrationTest
     assert resource.is_a? CartItem::EventReservation
     assert_equal event, resource.event
     assert_equal 2, resource.normal_tickets
+    assert_added_to_cart(res)
   end
 
   test 'create a prepaid-pack' do
     pack = PrepaidPack.first
+    pack.update!(group: @user.group)
     post '/api/cart/create_item',
          params: {
            order_token: @order.token,
@@ -145,6 +151,7 @@ class CreateCartItemTest < ActionDispatch::IntegrationTest
     resource = res[:type].classify.constantize.find(res[:id])
     assert resource.is_a? CartItem::PrepaidPack
     assert_equal pack.id, resource.prepaid_pack_id
+    assert_added_to_cart(res)
   end
 
   test 'create a free-extension for a subscription' do
@@ -162,6 +169,17 @@ class CreateCartItemTest < ActionDispatch::IntegrationTest
     res = json_response(response.body)
     resource = res[:type].classify.constantize.find(res[:id])
     assert resource.is_a? CartItem::FreeExtension
-    assert_equal subscription.id, resource.subscription_id
+    assert_equal subscription, resource.subscription
+    assert_added_to_cart(res)
+  end
+
+  private
+
+  def assert_added_to_cart(item)
+    put '/api/cart/add_item',
+        params: { order_token: @order.token, orderable_type: item[:type], orderable_id: item[:id], quantity: 1 }, as: :json
+
+    assert_response :ok
+    assert @order.order_items.exists?(orderable_type: item[:type], orderable_id: item[:id])
   end
 end

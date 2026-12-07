@@ -19,12 +19,7 @@ module ArchiveHelper
 
     archive = File.read("#{dest}/#{file}")
     archive_json = JSON.parse(archive)
-    invoices = Invoice.where(
-      'created_at >= :start_date AND created_at <= :end_date',
-      start_date: accounting_period.start_at.to_time.in_time_zone, end_date: accounting_period.end_at.to_time.in_time_zone
-    )
-
-    assert_equal invoices.count, archive_json['invoices'].count
+    assert_equal accounting_period.invoices.order(:id).ids, archive_json['invoices'].pluck('id').sort
     assert_equal accounting_period.footprint, archive_json['period_footprint']
 
     require 'version'

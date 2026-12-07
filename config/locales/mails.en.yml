@@ -11,6 +11,7 @@ en:
       body:
         hello: "Hello %{NAME},"
         intro: "The FabLab team has just created an account for you, on {GENDER, select, neutral{} other{the}} {FABLAB} website:"  #messageFormat interpolation
+        invitation_help: "Choose your password using this single-use link within %{hours} hours. If it expires, request a new link using Forgot password. If email confirmation is required, follow the separate confirmation email as well."
         connection_parameters: "Here are your connection parameters:"
         account_name: "Account name:"
         password: "Password:"

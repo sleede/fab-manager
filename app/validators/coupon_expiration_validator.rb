@@ -10,7 +10,7 @@ class CouponExpirationValidator < ActiveModel::Validator
     current = record.valid_until
     return if current.blank?
 
-    record.errors.add(:valid_until, I18n.t('errors.messages.cannot_be_in_the_past')) if current.end_of_day < Time.current
+    record.errors.add(:valid_until, I18n.t('errors.messages.cannot_be_in_the_past')) if record.expired?
     return unless previous.present? && current.end_of_day < previous.end_of_day
 
     record.errors.add(:valid_until, I18n.t('errors.messages.cannot_be_before_previous_value'))

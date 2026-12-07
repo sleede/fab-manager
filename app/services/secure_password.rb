@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'securerandom'
+
 # Ensure the passwords are secure enough
 class SecurePassword
   LOWER_LETTERS = ('a'..'z').to_a
@@ -9,7 +11,8 @@ class SecurePassword
                    '|', '}', '~', "'", '`', '"'].freeze
 
   def self.generate
-    (LOWER_LETTERS.sample(4) + UPPER_LETTERS.sample(4) + DIGITS.sample(4) + SPECIAL_CHARS.sample(4)).shuffle.join
+    character_sets = [LOWER_LETTERS, UPPER_LETTERS, DIGITS, SPECIAL_CHARS]
+    character_sets.flat_map { |characters| characters.sample(4, random: SecureRandom) }.shuffle(random: SecureRandom).join
   end
 
   def self.secured?(password)

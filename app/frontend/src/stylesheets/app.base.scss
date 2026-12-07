@@ -81,12 +81,12 @@ pre {
 p {
   font-size: rem-calc($font-size-base);
   line-height: rem-calc(24);
+}
 
-  &.intro, .intro {
-    font-size: rem-calc(16);
-    line-height: rem-calc(24);
-    margin: 1.038em 0 30px 0;
-  }
+p.intro, p .intro, div.intro {
+  font-size: rem-calc(16);
+  line-height: rem-calc(24);
+  margin: 1.038em 0 30px 0;
 }
 
 dt {

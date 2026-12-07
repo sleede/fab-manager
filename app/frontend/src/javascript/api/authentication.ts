@@ -13,11 +13,9 @@ export default class Authentication {
   }
 
   static async verifyPassword (password: string): Promise<boolean> {
-    try {
-      const res: AxiosResponse<never> = await apiClient.post('/password/verify.json', { password });
-      return (res.status === 200);
-    } catch (e) {
-      return false;
-    }
+    const res: AxiosResponse<never> = await apiClient.post('/password/verify.json', { password }, {
+      validateStatus: status => status === 200 || status === 404
+    });
+    return res.status === 200;
   }
 }

@@ -59,6 +59,11 @@ fr:
         add_an_avatar: "Ajouter un avatar"
         change: "Modifier"
       user_profile_form:
+        email_current_password: "Saisissez votre mot de passe actuel pour changer d’adresse courriel"
+        confirm_new_email: "Un lien sera envoyé à la nouvelle adresse. L’adresse actuelle reste active jusqu’à la confirmation."
+        pending_email: "Adresse en attente de confirmation : {EMAIL}."
+        sso_email: "Votre fournisseur d’authentification gère cette adresse courriel."
+        password_invitation: "La personne recevra un lien par courriel pour choisir son mot de passe."
         personal_data: "Personnel"
         account_data: "Compte"
         account_networks: "Réseaux sociaux"

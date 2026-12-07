@@ -40,116 +40,39 @@ class Statistics::FetcherService
       result
     end
 
-    # @param options [Hash]
-    # @yield [reservation]
-    # @yieldparam [Hash]
-    def each_machine_reservation(options = default_options)
-      Reservation
-        .where("reservable_type = 'Machine' AND slots_reservations.canceled_at IS NULL AND " \
-               'reservations.created_at >= :start_date AND reservations.created_at <= :end_date', options)
-        .eager_load(:slots, :slots_reservations, :invoice_items, :reservation_context, statistic_profile: [:group])
-        .find_each do |r|
-        next unless r.reservable
-        next if r.slots.empty?
+    # Both the nightly report and a cancellation project the same ordered, active links.
+    def active_slots(reservation)
+      reservation.slots.where(slots_reservations: { canceled_at: nil }).distinct.order(:start_at, :id).to_a
+    end
 
-        profile = r.statistic_profile
-        result = { date: r.created_at.to_date,
-                   reservation_id: r.id,
-                   machine_id: r.reservable.id,
-                   machine_type: r.reservable.friendly_id,
-                   machine_name: r.reservable.name,
-                   slot_dates: r.slots.map(&:start_at).map(&:to_date),
-                   nb_hours: (r.slots.map(&:duration).map(&:to_i).reduce(:+) / 3600.0).to_f,
-                   ca: calcul_ca(r.original_invoice),
-                   reservation_context_id: r.reservation_context_id,
-                   coupon: r&.coupon_usage&.coupon&.code }.merge(user_info(profile))
-        yield result
+    def reservation_attributes(reservation, slots)
+      resource = reservation.reservable
+      profile = reservation.statistic_profile
+      category = reservation.reservable_type.downcase
+      attributes = {
+        date: format_date(reservation.created_at.to_date),
+        reservationId: reservation.id, reservationContextId: reservation.reservation_context_id,
+        "#{category}Id" => resource.id, name: resource.name,
+        ca: calcul_ca(reservation_invoice(reservation)), coupon: reservation.coupon_usage&.coupon&.code,
+        groupName: profile&.group&.name
+      }.merge(user_info_stat(user_info(profile)))
+      attributes.merge(resource_dimensions(resource, category, slots))
+    end
+
+    def resource_dimensions(resource, category, slots)
+      case resource
+      when Machine, Space
+        { subType: resource.slug, "#{category}Dates" => slots.map { |slot| { name: slot.start_at.to_date } } }
+      when Training
+        { subType: resource.friendly_id, trainingDate: slots.first.start_at.to_date }
+      when Event
+        { subType: resource.category.slug, eventDate: slots.first.start_at.to_date,
+          eventTheme: resource.event_themes.first&.name.to_s, ageRange: resource.age_range&.name.to_s }
       end
     end
 
-    # @param options [Hash]
-    # @yield [reservation]
-    # @yieldparam [Hash]
-    def each_space_reservation(options = default_options)
-      Reservation
-        .where("reservable_type = 'Space' AND slots_reservations.canceled_at IS NULL AND " \
-               'reservations.created_at >= :start_date AND reservations.created_at <= :end_date', options)
-        .eager_load(:slots, :slots_reservations, :invoice_items, :reservation_context, statistic_profile: [:group])
-        .find_each do |r|
-        next unless r.reservable
-        next if r.slots.empty?
-
-        profile = r.statistic_profile
-        result = { date: r.created_at.to_date,
-                   reservation_id: r.id,
-                   space_id: r.reservable.id,
-                   space_name: r.reservable.name,
-                   space_type: r.reservable.slug,
-                   slot_dates: r.slots.map(&:start_at).map(&:to_date),
-                   nb_hours: (r.slots.map(&:duration).map(&:to_i).reduce(:+) / 3600.0).to_f,
-                   ca: calcul_ca(r.original_invoice),
-                   reservation_context_id: r.reservation_context_id,
-                   coupon: r&.coupon_usage&.coupon&.code }.merge(user_info(profile))
-        yield result
-      end
-    end
-
-    # @param options [Hash]
-    # @yield [reservation]
-    # @yieldparam [Hash]
-    def each_training_reservation(options = default_options)
-      Reservation
-        .where("reservable_type = 'Training' AND slots_reservations.canceled_at IS NULL AND " \
-               'reservations.created_at >= :start_date AND reservations.created_at <= :end_date', options)
-        .eager_load(:slots, :slots_reservations, :invoice_items, :reservation_context, statistic_profile: [:group])
-        .find_each do |r|
-        next unless r.reservable
-        next if r.slots.empty?
-
-        profile = r.statistic_profile
-        slot = r.slots.first
-        result = { date: r.created_at.to_date,
-                   reservation_id: r.id,
-                   training_id: r.reservable.id,
-                   training_type: r.reservable.friendly_id,
-                   training_name: r.reservable.name,
-                   training_date: slot.start_at.to_date,
-                   nb_hours: difference_in_hours(slot.start_at, slot.end_at),
-                   ca: calcul_ca(r.original_invoice),
-                   reservation_context_id: r.reservation_context_id,
-                   coupon: r&.coupon_usage&.coupon&.code }.merge(user_info(profile))
-        yield result
-      end
-    end
-
-    # @param options [Hash]
-    # @yield [reservation]
-    # @yieldparam [Hash]
-    def each_event_reservation(options = default_options)
-      Reservation
-        .where("reservable_type = 'Event' AND slots_reservations.canceled_at IS NULL AND " \
-               'reservations.created_at >= :start_date AND reservations.created_at <= :end_date', options)
-        .eager_load(:slots, :slots_reservations, :invoice_items, statistic_profile: [:group])
-        .find_each do |r|
-        next unless r.reservable
-        next if r.slots.empty?
-
-        profile = r.statistic_profile
-        slot = r.slots.first
-        result = { date: r.created_at.to_date,
-                   reservation_id: r.id,
-                   event_id: r.reservable.id,
-                   event_type: r.reservable.category.slug,
-                   event_name: r.reservable.name,
-                   event_date: slot.start_at.to_date,
-                   event_theme: (r.reservable.event_themes.first ? r.reservable.event_themes.first.name : ''),
-                   age_range: (r.reservable.age_range_id ? r.reservable.age_range.name : ''),
-                   nb_places: r.total_booked_seats,
-                   nb_hours: difference_in_hours(slot.start_at, slot.end_at),
-                   coupon: r&.coupon_usage&.coupon&.code,
-                   ca: calcul_ca(r.original_invoice) }.merge(user_info(profile))
-        yield result
-      end
+    def reservation_invoice(reservation)
+      Invoice.only_invoice.where(id: reservation.invoice_items.select(:invoice_id)).order(:id).first
     end
 
     def members_ca_list(options = default_options)
@@ -164,7 +87,7 @@ class Statistics::FetcherService
         next unless r.statistic_profile
 
         reservations_ca_list.push(
-          { date: r.created_at.to_date, ca: calcul_ca(r.original_invoice) || 0 }.merge(user_info(r.statistic_profile))
+          { date: r.created_at.to_date, ca: calcul_ca(reservation_invoice(r)) || 0 }.merge(user_info(r.statistic_profile))
         )
       end
       Avoir.where('invoices.created_at >= :start_date AND invoices.created_at <= :end_date', options)

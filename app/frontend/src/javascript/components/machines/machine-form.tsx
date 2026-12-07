@@ -131,7 +131,7 @@ export const MachineForm: React.FC<MachineFormProps> = ({ action, machine, onErr
                           formState={formState}
                           label={t('app.admin.machine_form.description')}
                           limit={null}
-                          heading bulletList blockquote link image video />
+                          heading bulletList blockquote link image />
             <FormRichText control={control}
                           id="spec"
                           rules={{ required: true }}

@@ -10,7 +10,6 @@ import { FormInput } from '../form/form-input';
 import { useTranslation } from 'react-i18next';
 import { GenderInput } from './gender-input';
 import { ChangePassword } from './change-password';
-import { PasswordInput } from './password-input';
 import { FormSwitch } from '../form/form-switch';
 import { FormRichText } from '../form/form-rich-text';
 import MemberAPI from '../../api/member';
@@ -59,12 +58,19 @@ export const UserProfileForm: React.FC<UserProfileFormProps> = ({ action, size, 
   const { handleSubmit, register, control, formState, setValue, reset } = useForm<User>({ defaultValues: { ...user } });
   const output = useWatch<User>({ control });
 
+  const emailPassword = React.useRef<HTMLInputElement>(null);
+  const changingEmail = action === 'update' && !!output.email && output.email.trim().toLowerCase() !== user.email;
+  const ownEmailChange = changingEmail && user.id === operator.id;
+
   const [isOrganization, setIsOrganization] = useState<boolean>(!_isNil(user.invoicing_profile_attributes.organization_attributes));
   const [isLocalDatabaseProvider, setIsLocalDatabaseProvider] = useState<boolean>(false);
   const [groups, setGroups] = useState<SelectOption<number>[]>([]);
   const [termsAndConditions, setTermsAndConditions] = useState<CustomAsset>(null);
   const [profileCustomFields, setProfileCustomFields] = useState<ProfileCustomField[]>([]);
   const [fieldsSettings, setFieldsSettings] = useState<Map<SettingName, string>>(new Map());
+  const addressRequired = fieldsSettings.get('address_required') === 'true';
+  // Share the translated address error with the local registration form.
+  const addressRequiredMessage = t('app.public.common.address_is_required', { ns: 'public' }); // eslint-disable-line fabmanager/scoped-translation
   const [isSuccessfullySubmitted, setIsSuccessfullySubmitted] = React.useState<boolean>(false);
 
   useEffect(() => {
@@ -138,9 +144,12 @@ export const UserProfileForm: React.FC<UserProfileFormProps> = ({ action, size, 
 
     return handleSubmit((data: User) => {
       ['events_reservations', 'space_reservations', 'training_reservations', 'machine_reservations', 'all_projects', 'invoices', 'subscribed_plan', 'subscription'].forEach(key => delete data[key]);
-      if (!data.password) {
+      if (action === 'create' || !data.password) {
         ['current_password', 'password', 'password_confirmation'].forEach(key => delete data[key]);
       }
+      if (ownEmailChange && !data.password) data.current_password = emailPassword.current?.value;
+      delete data.unconfirmed_email;
+      delete data.email_managed_by_sso;
       MemberAPI[action](data)
         .then(res => {
           reset(res);
@@ -155,6 +164,8 @@ export const UserProfileForm: React.FC<UserProfileFormProps> = ({ action, size, 
    * Check if the given field path should be disabled
    */
   const isDisabled = function (id: string) {
+    if (id === 'email' && (user.email_managed_by_sso ||
+      (operator.role === 'manager' && operator.id !== user.id && ['admin', 'manager'].includes(user.role)))) return true;
     // some fields may be reserved in edition for priviledged users
     if (UserFieldsReservedForPrivileged.includes(id) && !(new UserLib(operator).isPrivileged(user))) {
       return true;
@@ -235,7 +246,10 @@ export const UserProfileForm: React.FC<UserProfileFormProps> = ({ action, size, 
             <FormInput id="invoicing_profile_attributes.address_attributes.address"
                        register={register}
                        disabled={isDisabled}
-                       rules={{ required: fieldsSettings.get('address_required') === 'true' }}
+                       rules={{
+                         required: addressRequired && addressRequiredMessage,
+                         validate: address => !addressRequired || (typeof address === 'string' && address.trim().length > 0) || addressRequiredMessage
+                       }}
                        formState={formState}
                        label={t('app.shared.user_profile_form.address')} />
           </div>
@@ -259,6 +273,13 @@ export const UserProfileForm: React.FC<UserProfileFormProps> = ({ action, size, 
                      disabled={isDisabled}
                      formState={formState}
                      label={t('app.shared.user_profile_form.email_address')} />
+          {action === 'update' && user.email_managed_by_sso && <p>{t('app.shared.user_profile_form.sso_email')}</p>}
+          {output.unconfirmed_email && <p role="status">{t('app.shared.user_profile_form.pending_email', { EMAIL: output.unconfirmed_email })}</p>}
+          {changingEmail && <p>{t('app.shared.user_profile_form.confirm_new_email')}</p>}
+          {ownEmailChange && !output.password && <label>
+            {t('app.shared.user_profile_form.email_current_password')}
+            <input type="password" autoComplete="current-password" required ref={emailPassword} />
+          </label>}
           {isLocalDatabaseProvider && <div className="password">
             { action === 'update' && <ChangePassword register={register}
                                                      onError={onError}
@@ -267,9 +288,7 @@ export const UserProfileForm: React.FC<UserProfileFormProps> = ({ action, size, 
                                                      user={user}
                                                      formState={formState}
                                                      setValue={setValue} />}
-            {action === 'create' && <PasswordInput register={register}
-              currentFormPassword={output.password}
-              formState={formState} />}
+            {action === 'create' && <p>{t('app.shared.user_profile_form.password_invitation')}</p>}
           </div>}
         </div>
         <div className="organization-data">

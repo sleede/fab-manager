@@ -1,0 +1,37 @@
+# Browser security headers
+
+Fab-manager sends Content-Security-Policy-Report-Only by default in production. Browsers can surface violations while continuing to load the page. Set `CSP_MODE=enforce` to send Content-Security-Policy and block violations. The web process reads this setting at boot. Development retains the webpack development server policy until a mode is explicitly selected.
+
+## Deploy in two stages
+
+1. Deploy the application and its matching compiled packs together. The Rails page, SSO redirect and webpack entry use a fresh cryptographic nonce per response. Keep dynamic HTML out of shared caches. Update the nginx virtual host and test the configuration with `nginx -t` before reloading.
+2. With `CSP_MODE=report-only`, use the browser console or the `securitypolicyviolation` event to observe restricted loads. Exercise public descriptions and uploads, login and redirects to the identity provider, project comments, editors, administrator exports and the payment gateway in its test environment. Repeat with representative plugins, images and locales. An application page's response should have one Report-Only policy. No endpoint collects reports, document URLs, source samples or tokens.
+3. For enforcement, set `CSP_MODE=enforce`, restart all web processes and change the nginx **static fallback** header name from `Content-Security-Policy-Report-Only` to `Content-Security-Policy`. Run `nginx -t`, reload, then check a fresh HTML, JSON, upload, pack and error response. Verify that each has one policy in the intended mode. Existing cached responses can retain their old headers until revalidated or expired. A rollback consists of restoring both mode settings and reloading the respective processes.
+
+## Policy and integration scope
+
+| Browser use | Sources and exceptions |
+|---|---|
+| Application code | Nonced page bootstrap and pack tags. Webpack propagates the entry nonce to dynamically loaded chunks. The SPA's script policy excludes a blanket same-origin source because uploaded files share this origin. |
+| Legacy translations and styles | Only the SPA grants script `'unsafe-eval'`. The locked MessageFormat 1.x compiler constructs functions for ICU translations at runtime. Angular itself uses its CSP expression parser. The SPA allows inline CSS for Angular, editors and components. Static error pages use inline CSS too. Inline event handlers and unnonced inline scripts remain blocked in enforcement. Removing the evaluation exception requires replacing or precompiling the translation compiler and verifying the supported locales. |
+| Fonts, images and videos | Google Fonts CSS and fonts use separate origins. Uploaded images are same-origin. Data and blob images cover local previews. The home page and other administrator pages edited with Summernote can embed YouTube, Vimeo and Dailymotion players. Other Summernote video providers need `CSP_FRAME_ORIGINS`. When OpenLab is configured, network projects show thumbnails hosted by every member instance. The SPA's image policy then accepts any HTTPS image, and scripts and connections stay restricted. Configured DoDoc instances are added as image origins. Other external images, for example in editorial content, require `CSP_IMG_ORIGINS`. |
+| Stripe Elements | Stripe.js, its dedicated frame subdomains, the card API and the 3-D Secure frame. The vendor-specific wildcard is limited to hosts below js.stripe.com. Fab-manager uses Elements for cards. [Stripe integration security guide](https://docs.stripe.com/security/guide#content-security-policy) |
+| PayZen | The configured HTTPS gateway origin is added to script, style, image, font, connection and frame sources on the SPA. An acquirer's additional origins can be granted individually after testing. |
+| SSO | The bridge submits a nonced, CSRF-protected form to the same origin. Origin lists for the selected OAuth2, OpenID Connect or SAML provider cover subsequent authorization redirects. Discovery and federated login can involve another origin. Add it to the form list when required. The referrer policy sends only an origin and preserves same-origin form validation. |
+| Optional integrations | Google Analytics, reCAPTCHA, the configured Disqus shortname, and the Twitter widget add their respective sources when configured. Analytics uses Google's list for a property without advertising features: the tag host, regional `*.google-analytics.com` collection hosts and `*.google.com`. [Google tag CSP guide](https://developers.google.com/tag-platform/security/guides/csp) Advertising features, Google Signals and other Google top-level domains require additional origins. Crowdin's script is staging-only when in-context translation is enabled. A CSP allowance does not change consent or enable an integration. |
+
+Two reports are expected during observation and have no functional effect when enforced. The multiple-choice search fields send `script-src-attr` reports for the drop-blocking attribute in the ui-select library template. The Open API documentation sends one for the feature test of its bundled jQuery. Chrome displays PDF files under both the static and Rails policies.
+
+Custom resource hosts can be added per directive with `CSP_IMG_ORIGINS`, `CSP_FRAME_ORIGINS`, `CSP_CONNECT_ORIGINS`, `CSP_FONT_ORIGINS`, `CSP_STYLE_ORIGINS`, `CSP_SCRIPT_ORIGINS` and `CSP_FORM_ORIGINS`. Separate complete HTTPS origins with spaces. For example, `CSP_IMG_ORIGINS="https://media.example.org https://projects.example.org"` permits those hosts only for images. Paths, query strings, credentials, wildcards and keywords are rejected at boot. HTTP loopback origins are available for local fixtures. Script origins should be controlled by the installation or the relevant vendor. Changes require a web restart.
+
+## Custom nginx installations
+
+Merge the directives from the matching `setup/nginx.conf.example` or `setup/nginx_with_ssl.conf.example` into the installed configuration. Put the `map` in the nginx `http` context, once for all virtual hosts using it. Keep both security header names from upstream visible to nginx. The fallback applies when Rails did not supply a policy, including directly served assets and errors. A 304 keeps the policy of its cached representation. Forward the scheme and original host to Rails.
+
+Set `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN` and `Referrer-Policy: strict-origin` with `always` at the serving and redirecting virtual hosts. Keep HSTS on TLS. Hide the corresponding upstream headers when nginx supplies them to avoid duplicates. The application and static policies use `frame-ancestors 'self'`, permitting embedded same-origin exports. The supplied packs location uses a variable for its public cache header so that it inherits the server's security headers. Check every custom location that sets its own `add_header`, including upload, CDN, maintenance and error locations. On nginx's default inheritance rules, repeat all applicable server headers there or move its header to server level. [nginx headers module](https://nginx.org/en/docs/http/ngx_http_headers_module.html)
+
+The repository includes a read-only smoke test for a running local fixture with one existing pack and upload. It checks for missing and duplicate headers, pack caching, a Rails authorization error and a static 404.
+
+```sh
+bash test/security/nginx_headers.sh https://127.0.0.1:8443 enforce /packs/js/application-DIGEST.js /uploads/fixture.png
+```

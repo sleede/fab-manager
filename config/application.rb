@@ -48,6 +48,8 @@ class FabManager::Application < Rails::Application
 
   config.to_prepare do
     Devise::Mailer.layout 'notifications_mailer'
+    # Older mail jobs may still contain positional credentials.
+    ActionMailer::MailDeliveryJob.log_arguments = false
   end
 
   config.active_job.queue_adapter = :sidekiq

@@ -1,4 +1,7 @@
 en:
+  authentication_throttle:
+    too_many_requests: "Too many requests. Try again in %{seconds} seconds."
+    service_unavailable: "Authentication is temporarily unavailable. Try again in %{seconds} seconds."
   #subscription plan duration
   duration:
     year:
@@ -72,7 +75,10 @@ en:
     deleted_user: "Deleted user"
   #members management
   members:
+    email_update_forbidden: "You do not have permission to change this account’s email address."
+    email_managed_by_sso: "Your sign-in provider manages this email address. Contact the provider to change it."
     cannot_change_sso_password: "Password cannot be changed for SSO accounts"
+    password_invitation_pending: "The account holder must choose the first password with the emailed invitation link or Forgot password"
     unable_to_change_the_group_while_a_subscription_is_running: "Unable to change the group while a subscription is running"
     unable_to_change_group_disabled: "Changing group is not allowed"
     please_input_the_authentication_code_sent_to_the_address: "Please input the authentication code sent to the e-mail address %{EMAIL}"

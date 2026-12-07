@@ -12,6 +12,8 @@ class Slot < ApplicationRecord
 
   has_many :cart_item_reservation_slots, class_name: 'CartItem::ReservationSlot', dependent: :destroy
 
+  after_update :touch_previous_calendar_availability, if: :saved_change_to_availability_id?
+  after_destroy :touch_calendar_availability
   after_create_commit :create_places_cache
 
   attr_accessor :is_blocked
@@ -80,6 +82,15 @@ class Slot < ApplicationRecord
   end
 
   private
+
+  # Preserve a session's last change when a slot leaves it. Ordinary bookings only touch the slot.
+  def touch_previous_calendar_availability
+    touch_calendar_availability(availability_id_before_last_save)
+  end
+
+  def touch_calendar_availability(id = availability_id)
+    Availability.find_by(id: id, available_type: %w[training event])&.touch # rubocop:disable Rails/SkipsModelValidations
+  end
 
   def create_places_cache
     Slots::PlacesCacheService.refresh(self)

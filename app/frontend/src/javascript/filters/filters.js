@@ -162,10 +162,6 @@ Application.Filters.filter('simpleText', [function () {
   };
 }]);
 
-Application.Filters.filter('toTrusted', ['$sce', function ($sce) {
-  return text => $sce.trustAsHtml(text);
-}]);
-
 Application.Filters.filter('planIntervalFilter', [function () {
   return (interval, intervalCount) => moment.duration(intervalCount, interval).humanize();
 }]);

@@ -1,0 +1,81 @@
+<!doctype html>
+<meta charset="utf-8">
+<base href="/">
+<script>window.addEventListener('error', event => { window.testError = event.error?.stack || event.message; });</script>
+<script src="/angular.js"></script>
+<script src="/angular-cookies.js"></script>
+<script src="/moment.js"></script>
+<script>
+  const query = new URLSearchParams(location.search);
+  window.Fablab = {
+    trackingId: query.get('id'), intl_currency: 'CAD',
+    translations: { app: { shared: { buttons: {}, messages: {} } } }
+  };
+  // Serve the configured vendor URL from the loopback collector.
+  const src = Object.getOwnPropertyDescriptor(HTMLScriptElement.prototype, 'src');
+  Object.defineProperty(HTMLScriptElement.prototype, 'src', {
+    ...src,
+    set (url) {
+      const tag = new URL(url, location.href);
+      if (tag.hostname === 'www.googletagmanager.com' && tag.pathname === '/gtag/js') {
+        src.set.call(this, '/tag.js' + tag.search + '&tab=' + window.name);
+      } else src.set.call(this, url);
+    }
+  });
+  window.module = { exports: {} };
+  window.require = name => {
+    if (name === 'moment-timezone') return moment;
+    throw new Error('Unexpected fixture module ' + name);
+  };
+</script>
+<script src="/gtm.js"></script>
+<script>window.GTM = module.exports;</script>
+<script src="/app.js"></script>
+<script src="/cookies.js"></script>
+<script src="/members.js"></script>
+<body>
+<script>
+  // Run the production Angular bootstrap and consent controllers using the real
+  // cookie service and digest. Supply only the surrounding SPA dependencies.
+  const noop = angular.noop;
+  const deps = {
+    AuthProvider: {}, growlProvider: { globalTimeToLive: noop }, unsavedWarningsConfigProvider: {},
+    uibDatepickerPopupConfig: {}, $translateProvider: { useLoader: noop, useLoaderCache: noop, useMessageFormatInterpolation: noop, useSanitizeValueStrategy: noop, preferredLanguage: noop },
+    TourConfigProvider: { enableNavigationInterceptors: noop },
+    Auth: {}, $state: { reload: () => { window.reloads++; } }, editableOptions: {}, amMoment: { changeLocale: noop },
+    $transitions: { onStart: noop, onSuccess: (_criteria, callback) => { window.navigate = () => callback({
+      $from: () => ({ params: {} }), $to: () => ({ name: 'test page' }),
+      router: { stateService: { href: () => location.href } }
+    }); } },
+    Setting: { get: (_query, callback) => callback({ setting: {} }) }, Member: {}, Session: {},
+    activeProviderPromise: { providable_type: 'DatabaseProvider' }, settingsPromise: {}, growl: {}, dialogs: {},
+    CSRF: { setMetaTags: noop }, memberPromise: {}, groups: [], _t: noop, proofOfIdentityTypesPromise: [], SupportingDocumentType: {}
+  };
+  window.reloads = 0;
+  const app = angular.module('application');
+  const fixture = angular.module('analyticsFixture', ['ngCookies', 'application.controllers']);
+  Object.entries(deps).forEach(([name, value]) => fixture.value(name, value));
+  // Config blocks run on the provider injector, separately from run blocks.
+  for (const [, , [config]] of app._configBlocks) fixture.config(['$injector', injector => injector.invoke(config, null, deps)]);
+  app._runBlocks.forEach(block => fixture.run(block));
+  const injector = angular.bootstrap(document, ['analyticsFixture']);
+  const root = injector.get('$rootScope');
+  root.currentUser = { id: 1 };
+  function controller(name) {
+    const scope = root.$new();
+    injector.get('$controller')(name, { $scope: scope });
+    return scope;
+  }
+  const banner = controller('CookiesController');
+  const member = controller('EditProfileController');
+  root.$digest();
+  window.act = action => root.$apply(() => action === 'reset' ? member.resetCookies() : banner[action + 'Cookies']());
+  window.choice = () => banner.cookiesState;
+  window.measure = id => {
+    window.navigate();
+    GTM.trackLogin();
+    GTM.trackPurchase(id, 4200);
+    window.dispatchEvent(new Event('scroll'));
+  };
+  window.ready = true;
+</script>

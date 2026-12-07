@@ -26,7 +26,7 @@ class Members::MembersService
       end
     end
 
-    return false unless handle_password(params, operator, current_password)
+    return false unless credentials_authorized?(params, operator, current_password)
 
     Members::MembersService.handle_organization(params)
 
@@ -39,15 +39,14 @@ class Members::MembersService
   end
 
   def create(current_user, params)
-    @member.password = password(params)
-
-    # if the authentication is made through an SSO, generate a migration token
-    @member.generate_auth_migration_token if AuthProvider.active.providable_type != DatabaseProvider.name
+    @member.prepare_account_invitation
 
     # setup the attached profiles (invoicing & statistics)
-    @member.invoicing_profile.email = params[:email]
-    @member.invoicing_profile.first_name = params[:profile_attributes][:first_name]
-    @member.invoicing_profile.last_name = params[:profile_attributes][:last_name]
+    @member.invoicing_profile&.assign_attributes(
+      email: params[:email],
+      first_name: params[:profile_attributes][:first_name],
+      last_name: params[:profile_attributes][:last_name]
+    )
     @member.statistic_profile.group_id = params[:group_id]
     @member.statistic_profile.role_id = Role.find_or_create_by!(name: 'member').id
 
@@ -55,7 +54,6 @@ class Members::MembersService
       if @member.save
         @member.update_statistic_profile
         @member.generate_subscription_invoice(current_user.id)
-        UsersMailer.notify_user_account_created(@member, @member.password).deliver_later
         true
       else
         false
@@ -154,14 +152,6 @@ class Members::MembersService
                             attached_object: member
   end
 
-  def password(params)
-    if !params[:password] && !params[:password_confirmation]
-      SecurePassword.generate
-    else
-      params[:password]
-    end
-  end
-
   def handle_group_change(params, operator)
     return [false, nil] unless params.key?(:group_id) || params.key?('group_id')
 
@@ -211,6 +201,21 @@ class Members::MembersService
     true
   end
 
+  def credentials_authorized?(params, operator, current_password)
+    email = params[:email] || params['email']
+    email_change_authorized?(email, operator, current_password) && handle_password(params, operator, current_password)
+  end
+
+  def email_change_authorized?(email, operator, current_password)
+    return true if email.nil? || email.to_s.strip.downcase == member.email
+    return false unless member.local_email_change_allowed?(email)
+    return valid_current_password?(current_password) if operator == member
+    return true if operator&.admin? || (operator&.manager? && !member.privileged?)
+
+    member.errors.add(:email, I18n.t('members.email_update_forbidden'))
+    false
+  end
+
   def handle_password(params, operator, current_password = nil)
     current_password ||= params[:current_password]
 
@@ -222,10 +227,7 @@ class Members::MembersService
       return true
     end
 
-    if @member.provider.present? && @member.provider != 'DatabaseProvider'
-      @member.errors.add(:password, I18n.t('members.cannot_change_sso_password', default: 'Password cannot be changed for SSO accounts'))
-      return false
-    end
+    return false if password_change_refused?
 
     if params[:password].blank?
       @member.errors.add(:password, :blank)
@@ -244,6 +246,10 @@ class Members::MembersService
 
     return true if operator&.privileged? && operator.id != @member.id
 
+    valid_current_password?(current_password)
+  end
+
+  def valid_current_password?(current_password)
     if current_password.blank?
       @member.errors.add(:current_password, :blank)
       return false
@@ -254,6 +260,19 @@ class Members::MembersService
       return false
     end
 
+    true
+  end
+
+  # Linked SSO accounts keep their password at the provider, and only the holder may choose
+  # the first password of a pending invitation, through the emailed link.
+  def password_change_refused?
+    if @member.password_managed_by_sso?
+      @member.errors.add(:password, I18n.t('members.cannot_change_sso_password', default: 'Password cannot be changed for SSO accounts'))
+    elsif @member.password_invitation_pending?
+      @member.errors.add(:password, I18n.t('members.password_invitation_pending'))
+    else
+      return false
+    end
     true
   end
 end

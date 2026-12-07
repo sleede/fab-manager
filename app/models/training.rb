@@ -4,6 +4,8 @@
 # Trainings are designed to be scheduled periodically through Availabilities.
 # A Training can be a prerequisite before members can book a Machine.
 class Training < ApplicationRecord
+  include SanitizedDescription
+
   extend FriendlyId
   friendly_id :name, use: :slugged
 

@@ -2,6 +2,6 @@
 
 class UsersMailerPreview < ActionMailer::Preview
   def notify_user_account_created
-    UsersMailer.notify_user_account_created(User.first, 'test')
+    UsersMailer.with(preview: true).notify_user_account_created(User.first)
   end
 end

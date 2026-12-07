@@ -10,6 +10,29 @@ module SingleSignOnConcern
     devise :omniauthable, omniauth_providers: [Rails.configuration.auth_provider.strategy_name.to_sym] unless
       Rails.configuration.auth_provider.providable_type == 'DatabaseProvider'
 
+    # For linked accounts, require the local provider both in the running process and in the database.
+    def password_managed_by_sso?
+      (password_invitation_pending? || (provider.present? && provider != DatabaseProvider.name)) && AuthProvider.external_authentication_active?
+    end
+
+    def self.find_for_database_authentication(conditions)
+      user = super
+      user unless user&.password_invitation_pending? || user&.password_managed_by_sso?
+    end
+
+    def reset_password(new_password, new_password_confirmation)
+      unless password_managed_by_sso?
+        self.password_invitation_pending = false
+        return true if super
+
+        restore_attributes([:password_invitation_pending])
+        return false
+      end
+
+      errors.add(:password, I18n.t('members.cannot_change_sso_password'))
+      false
+    end
+
     ## Retrieve the requested data in the User and user's Profile tables
     ## @param sso_mapping {String} must be of form 'user._field_' or 'profile._field_'. Eg. 'user.email'
     def get_data_from_sso_mapping(sso_mapping)
@@ -25,6 +48,7 @@ module SingleSignOnConcern
 
       service = UserSetterService.new(self)
       service.assign_attibute(sso_mapping, data)
+      accept_sso_email if sso_mapping == 'user.email'
 
       return if mapped_from_sso&.include?(sso_mapping)
 
@@ -46,7 +70,8 @@ module SingleSignOnConcern
         raise DuplicateIndexError, "This #{active_provider.name} account is already linked to an existing user"
       end
 
-      update(provider: auth.provider, uid: auth.uid, auth_token: nil)
+      discard_pending_local_email
+      update(provider: auth.provider, uid: auth.uid, auth_token: nil, password_invitation_pending: false)
     end
 
     ## Merge the provided User's SSO details into the current user and drop the provided user to ensure the unity
@@ -55,11 +80,13 @@ module SingleSignOnConcern
       logger = SsoLogger.new
       logger.debug "[User::merge_from_sso] initiated for user_id=#{sso_user&.id}"
       # update the attributes to link the account to the sso account
+      discard_pending_local_email
       self.provider = sso_user.provider
       self.uid = sso_user.uid
 
       # remove the token
       self.auth_token = nil
+      self.password_invitation_pending = false
       self.merged_at = Time.current
 
       # check that the email duplication was resolved

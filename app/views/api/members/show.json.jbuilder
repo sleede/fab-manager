@@ -4,6 +4,8 @@ requested_current = (current_user and current_user.id == @member.id)
 
 json.partial! 'api/members/member', member: @member
 unless @restricted_member_show
+  json.unconfirmed_email @member.unconfirmed_email
+  json.email_managed_by_sso @member.email_managed_by_sso?
   json.extract! @member, :uid, :slug, :is_allow_contact, :is_allow_newsletter
 end
 

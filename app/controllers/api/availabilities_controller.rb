@@ -104,19 +104,15 @@ class API::AvailabilitiesController < API::APIController
   def export_availabilities
     authorize :export
 
-    export = Export.where(category: 'availabilities', export_type: 'index')
-                   .where('created_at > ?', Availability.maximum('updated_at')).last
-    if export.nil? || !FileTest.exist?(export.file)
-      @export = Export.new(category: 'availabilities', export_type: 'index', user: current_user)
-      if @export.save
-        render json: { export_id: @export.id }, status: :ok
-      else
-        render json: @export.errors, status: :unprocessable_entity
-      end
-    else
+    export, ready = ExportService.request_availabilities(current_user)
+    if ready
       send_file Rails.root.join(export.file),
                 type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
                 disposition: 'attachment'
+    elsif export.persisted?
+      render json: { export_id: export.id }, status: :ok
+    else
+      render json: export.errors, status: :unprocessable_entity
     end
   end
 

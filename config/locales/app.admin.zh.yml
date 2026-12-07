@@ -1294,8 +1294,8 @@ zh-CN:
       members_import:
         import_members: "批量导入会员"
         info: "您可以上传 CSV 文件以创建新会员或更新现有会员。您的文件必须使用以下标识符来指定会员的组、培训和标签。"
-        required_fields: "您的文件至少必须包含每个用户创建所需的以下信息：邮箱、姓、名和组。如果密码为空，将自动生成密码。在更新时，空字段将保持不变。"
-        about_example_html: "请参考提供的示例文件以生成正确的 CSV 文件。<br>此示例将：<ol><li>创建一个新会员（Jean Dupont）并生成密码</li><li>使用新给定的密码更新现有会员（ID 43）的密码</li></ol><br>请注意使用<strong>Unicode UTF-8</strong>编码。"
+        required_fields: "创建会员时，请填写电子邮箱、名字、姓氏和组别。新会员将收到邀请。创建和更新时均会忽略旧版 password 列。"
+        about_example_html: "请使用 UTF-8 示例文件创建会员或更新资料。更新时，空字段保留原值。"
         groups: "组"
         group_name: "组名称"
         group_identifier: "用于标识的标识符"

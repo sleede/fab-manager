@@ -107,7 +107,7 @@ fr:
         used_for_reservation: "Cette donnée sera utilisée en cas de changement sur une de vos réservations"
         used_for_profile: "Cette donnée sera seulement affichée sur votre profil"
         public_profile: "Vous aurez un profil public et les autres utilisateurs pourront vous associer à leurs projets"
-        you_will_receive_confirmation_instructions_by_email_detailed: "Si votre adresse e-mail est valide, vous recevrez dans quelques minutes un e-mail comportant des instructions pour confirmer votre compte."
+        you_will_receive_confirmation_instructions_by_email_detailed: "Si cette adresse peut être confirmée, vous recevrez les instructions par courriel."
         #password modification modal
         change_your_password: "Modifier votre mot de passe"
         your_new_password: "Votre nouveau mot de passe"
@@ -121,9 +121,9 @@ fr:
         wrong_email_or_password: "Adresse courriel ou mot de passe incorrect."
         caps_lock_is_on: "La touche de verrouillage des majuscules est activée."
         #confirmation modal
-        you_will_receive_confirmation_instructions_by_email: "Vous recevrez les instructions de confirmation par email."
+        you_will_receive_confirmation_instructions_by_email: "Saisissez l’adresse que vous souhaitez confirmer."
         #forgotten password modal
-        you_will_receive_in_a_moment_an_email_with_instructions_to_reset_your_password: "Si votre adresse e-mail est valide, vous recevrez dans un instant un e-mail contenant les instructions pour réinitialiser votre mot de passe."
+        you_will_receive_in_a_moment_an_email_with_instructions_to_reset_your_password: "Si cette adresse permet de récupérer un compte, vous recevrez les instructions par courriel."
         #Fab-manager's version
         version: "Version :"
         upgrade_fabmanager: "Mettez à jour Fab-manager"

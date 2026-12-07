@@ -6,6 +6,7 @@ class ReservationCalendarService
   require 'icalendar/tzinfo'
 
   ALLOWED_TYPES = %w[Machine Training Event Space].freeze
+  SEQUENCE_EPOCH = Time.utc(2000).to_i
 
   def initialize(params)
     @params = params
@@ -54,53 +55,45 @@ class ReservationCalendarService
     reservations = load_reservations
 
     reservations.find_each do |reservation|
-      reservation.slots_reservations.each do |slots_reservation|
-        description = user_name(slots_reservation.reservation)
-        description += " (#{I18n.t('app.admin.calendar.cancelled')})" if slots_reservation.canceled_at
+      resource = reservation.reservable
+      reservation.slots_reservations.each do |booking|
+        slot = booking.slot
         cal.event do |e|
-          e.dtstart     = slots_reservation.slot.start_at
-          e.dtend       = slots_reservation.slot.end_at
-          e.summary     = slots_reservation.reservation.reservable.name
-          e.description = description
-          e.uid         = "#{reservable_type}-#{slots_reservation.reservation.reservable.id}-#{slots_reservation.slot.start_at.to_i}@fabmanager"
-          e.status      = slots_reservation.canceled_at ? 'CANCELLED' : 'CONFIRMED'
-          e.sequence    = slots_reservation.reservation.updated_at.to_i
-          e.last_modified = slots_reservation.reservation.updated_at
+          set_slot_times(e, slot.start_at, slot.end_at)
+          e.summary = resource.name
+          e.uid     = "#{reservable_type}-booking-#{booking.id}@fabmanager"
+          e.status  = booking.canceled_at ? 'CANCELLED' : 'CONFIRMED'
+          set_revision(e, reservation.updated_at, resource.updated_at, slot.updated_at, booking.canceled_at)
         end
       end
-      # reservation.grouped_slots.each do |_date, daily_groups|
-      #   daily_groups.each do |start_time, group_slots|
-      #     slots_not_canceled = Slot.where(id: group_slots).includes(:slots_reservations)
-      #                              .where(slots_reservations: { canceled_at: nil }).order(:start_at)
-      #     start_at = slots_not_canceled.present? ? slots_not_canceled.first.start_at : start_time
-      #     cal.event do |e|
-      #       e.dtstart     = start_at
-      #       e.dtend       = slots_not_canceled.present? ? slots_not_canceled.last.end_at : group_slots.last[:end_at]
-      #       e.summary     = reservation.reservable.name
-      #       e.description = user_name(reservation)
-      #       e.uid         = "#{reservable_type}-#{reservation.reservable.id}-#{start_at.to_i}@fabmanager"
-      #       e.status      = slots_not_canceled.present? ? 'CONFIRMED' : 'CANCELLED'
-      #     end
-      #   end
-      # end
     end
   end
 
+  # Each availability schedules a session of a training. A reservation can book slots in more than one session.
+  def training_sessions
+    Training.joins(reservations: { slots_reservations: { slot: :availability } })
+            .group('trainings.id', 'slots.availability_id')
+            .having('MAX(slots.start_at) >= ?', Time.current)
+            .select(<<~SQL.squish)
+              trainings.id AS training_id, trainings.name, slots.availability_id,
+              MIN(slots.start_at) AS session_start, MAX(slots.end_at) AS session_end,
+              BOOL_OR(slots_reservations.canceled_at IS NULL) AS confirmed,
+              GREATEST(trainings.updated_at, MAX(availabilities.updated_at),
+                       (SELECT MAX(session_slots.updated_at) FROM slots AS session_slots
+                        WHERE session_slots.availability_id = slots.availability_id),
+                       MAX(reservations.updated_at), MAX(slots_reservations.canceled_at)) AS last_change
+            SQL
+            .order('session_start, trainings.id, slots.availability_id')
+  end
+
   def training_icalendar_event(cal)
-    reservations_grouped = load_reservations.group_by(&:reservable_id)
-    reservations_grouped.each_value do |reservations|
-      reservation = reservations.first
-      reservations_not_canceled = Reservation.where(id: reservations).includes(:slots_reservations)
-                                             .where(slots_reservations: { canceled_at: nil })
+    training_sessions.each do |session|
       cal.event do |e|
-        e.dtstart     = reservation.slots.first.start_at
-        e.dtend       = reservation.slots.last.end_at
-        e.summary     = reservation.reservable.name
-        e.description = reservations_not_canceled.map { |r| user_name(r) }.join('\n')
-        e.uid         = "#{reservable_type}-#{reservation.reservable_id}-#{reservation.slots.first.start_at.to_i}@fabmanager"
-        e.status      = reservations_not_canceled.present? ? 'CONFIRMED' : 'CANCELLED'
-        e.sequence    = reservations.size
-        e.last_modified = reservations.last.updated_at
+        set_slot_times(e, session.session_start, session.session_end)
+        e.summary = session.name
+        e.uid     = "#{reservable_type}-session-#{session.training_id}-#{session.availability_id}@fabmanager"
+        e.status  = session.confirmed ? 'CONFIRMED' : 'CANCELLED'
+        set_revision(e, session.last_change&.in_time_zone)
       end
     end
   end
@@ -109,29 +102,41 @@ class ReservationCalendarService
     reservations_grouped = load_reservations.group_by(&:reservable_id)
     reservations_grouped.each_value do |reservations|
       reservation = reservations.first
+      resource = reservation.reservable
       reservations_not_canceled = Reservation.where(id: reservations).includes(:slots_reservations)
                                              .where(slots_reservations: { canceled_at: nil })
       cal.event do |e|
-        e.dtstart     = reservation.slots.first.start_at
-        e.dtend       = reservation.slots.last.end_at
-        e.summary     = reservation.reservable.title
-        e.description = build_event_description(reservations_not_canceled)
-        e.uid         = "#{reservable_type}-#{reservation.reservable_id}-#{reservation.slots.first.start_at.to_i}@fabmanager"
+        set_slot_times(e, reservation.slots.first.start_at, reservation.slots.last.end_at)
+        e.summary     = resource.title
+        e.description = "#{I18n.t('statistics.tickets_number')}: #{reservations_not_canceled.sum(&:total_booked_seats)}"
+        e.uid         = "#{reservable_type}-#{resource.id}@fabmanager"
         e.status      = reservations_not_canceled.present? ? 'CONFIRMED' : 'CANCELLED'
-        e.sequence    = reservations.size
-        e.last_modified = reservations.last.updated_at
+        set_revision(e, event_revision(resource, reservations))
       end
     end
   end
 
-  def build_event_description(reservations)
-    reservations.map do |r|
-      places = r.nb_reserve_places + (r.tickets.map(&:booked).reduce(:+) || 0)
-      "#{user_name(r)} (#{places} places)"
-    end.join('\n')
+  def event_revision(resource, reservations)
+    availability = resource.availability
+    [resource.updated_at, availability&.updated_at, availability&.slots&.maximum(:updated_at),
+     reservations.filter_map(&:updated_at).max,
+     reservations.flat_map(&:slots_reservations).filter_map(&:canceled_at).max].compact.max
   end
 
-  def user_name(reservation)
-    reservation.user&.profile&.full_name || 'Unknown User'
+  def set_slot_times(event, start_at, end_at)
+    # Local wall times must reference the VTIMEZONE included in this feed.
+    params = { 'tzid' => Time.zone.tzinfo.identifier }
+    event.dtstart = Icalendar::Values::DateTime.new(start_at.in_time_zone, params)
+    event.dtend = Icalendar::Values::DateTime.new(end_at.in_time_zone, params) if end_at
+  end
+
+  def set_revision(event, *timestamps)
+    modified_at = timestamps.compact.max&.utc
+    return unless modified_at
+
+    # Use seconds from a fixed epoch to fit the iCalendar integer range.
+    event.sequence = (modified_at.to_i - SEQUENCE_EPOCH).clamp(0, 2_147_483_647)
+    event.last_modified = modified_at
+    event.dtstamp = modified_at
   end
 end

@@ -24,17 +24,6 @@ angular.module('application', ['ngCookies', 'ngResource', 'ngSanitize', 'ui.rout
   'bm.uiTour'])
   .config(['$httpProvider', 'AuthProvider', 'growlProvider', 'unsavedWarningsConfigProvider', 'uibDatepickerPopupConfig', '$provide', '$translateProvider', 'TourConfigProvider', '$sceDelegateProvider',
     function ($httpProvider, AuthProvider, growlProvider, unsavedWarningsConfigProvider, uibDatepickerPopupConfig, $provide, $translateProvider, TourConfigProvider, $sceDelegateProvider) {
-      // Google analytics
-      // first we check the user acceptance
-      const cookiesConsent = document.cookie.replace(/(?:(?:^|.*;\s*)fab-manager-cookies-consent\s*=\s*([^;]*).*$)|^.*$/, '$1');
-      if (cookiesConsent === 'accept') {
-        GTM.enableAnalytics(Fablab.trackingId);
-      } else {
-        // if the cookies were not explicitly accepted, delete them
-        document.cookie = '_ga=; expires=Thu, 01 Jan 1970 00:00:00 GMT';
-        document.cookie = '_gid=; expires=Thu, 01 Jan 1970 00:00:00 GMT';
-      }
-
       // Custom messages for the date-picker widget
       uibDatepickerPopupConfig.closeText = Fablab.translations.app.shared.buttons.close;
       uibDatepickerPopupConfig.clearText = Fablab.translations.app.shared.buttons.clear;
@@ -65,6 +54,8 @@ angular.module('application', ['ngCookies', 'ngResource', 'ngSanitize', 'ui.rout
       $sceDelegateProvider.resourceUrlWhitelist(['self']);
     }]).run(['$rootScope', '$transitions', '$log', 'Auth', 'amMoment', '$state', 'editableOptions',
     function ($rootScope, $transitions, $log, Auth, amMoment, $state, editableOptions) {
+      GTM.initialize(() => $rootScope.$evalAsync());
+
       // Angular-moment (date-time manipulations library)
       amMoment.changeLocale(Fablab.moment_locale);
 

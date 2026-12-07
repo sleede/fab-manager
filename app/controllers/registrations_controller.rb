@@ -2,6 +2,8 @@
 
 # Handling a new user registration through the sign-up modal
 class RegistrationsController < Devise::RegistrationsController
+  before_action(only: :update) { throttle_authentication(:verify) { current_user&.id } }
+
   # POST /users.json
   def create
     # Is public registration allowed?
@@ -33,5 +35,19 @@ class RegistrationsController < Devise::RegistrationsController
       clean_up_passwords resource
       respond_with resource
     end
+  end
+
+  protected
+
+  # Devise's account update must apply the same SSO rules as the members API.
+  def update_resource(resource, params)
+    return false if params.key?(:email) && !resource.local_email_change_allowed?(params[:email])
+
+    if params[:password].present? && resource.password_managed_by_sso?
+      resource.errors.add(:password, I18n.t('members.cannot_change_sso_password'))
+      return false
+    end
+
+    super
   end
 end

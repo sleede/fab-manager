@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.0].define(version: 2025_09_04_090534) do
+ActiveRecord::Schema[7.0].define(version: 2026_12_06_000001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "fuzzystrmatch"
   enable_extension "pg_trgm"
@@ -58,6 +58,7 @@ ActiveRecord::Schema[7.0].define(version: 2025_09_04_090534) do
     t.integer "period_total"
     t.integer "perpetual_total"
     t.string "footprint"
+    t.string "boundary_time_zone"
   end
 
   create_table "addresses", id: :serial, force: :cascade do |t|
@@ -139,6 +140,10 @@ ActiveRecord::Schema[7.0].define(version: 2025_09_04_090534) do
     t.integer "nb_periods"
     t.datetime "end_date", precision: nil
     t.integer "slot_duration"
+  end
+
+  create_table "availability_export_revisions", id: :serial, force: :cascade do |t|
+    t.bigint "revision", default: 0, null: false
   end
 
   create_table "availability_tags", id: :serial, force: :cascade do |t|
@@ -428,6 +433,8 @@ ActiveRecord::Schema[7.0].define(version: 2025_09_04_090534) do
     t.integer "user_id"
     t.string "key"
     t.string "extension", default: "xlsx"
+    t.bigint "availability_revision"
+    t.datetime "availability_generated_at"
     t.index ["user_id"], name: "index_exports_on_user_id"
   end
 
@@ -493,6 +500,8 @@ ActiveRecord::Schema[7.0].define(version: 2025_09_04_090534) do
     t.text "results"
     t.datetime "created_at", precision: nil, null: false
     t.datetime "updated_at", precision: nil, null: false
+    t.datetime "source_expires_at"
+    t.boolean "notification_pending", default: false, null: false
   end
 
   create_table "invoice_items", id: :serial, force: :cascade do |t|
@@ -1088,6 +1097,8 @@ ActiveRecord::Schema[7.0].define(version: 2025_09_04_090534) do
     t.integer "nb_reserve_places"
     t.integer "statistic_profile_id"
     t.bigint "reservation_context_id"
+    t.boolean "statistics_pending"
+    t.index ["id"], name: "index_pending_reservation_statistics", where: "statistics_pending"
     t.index ["reservable_type", "reservable_id"], name: "index_reservations_on_reservable_type_and_reservable_id"
     t.index ["reservation_context_id"], name: "index_reservations_on_reservation_context_id"
     t.index ["statistic_profile_id"], name: "index_reservations_on_statistic_profile_id"
@@ -1464,6 +1475,7 @@ ActiveRecord::Schema[7.0].define(version: 2025_09_04_090534) do
     t.datetime "validated_at", precision: nil
     t.string "mapped_from_sso"
     t.datetime "supporting_documents_reminder_sent_at"
+    t.boolean "password_invitation_pending", default: false, null: false
     t.index ["auth_token"], name: "index_users_on_auth_token"
     t.index ["confirmation_token"], name: "index_users_on_confirmation_token", unique: true
     t.index ["email"], name: "index_users_on_email", unique: true

@@ -2,7 +2,7 @@
 
 # A prepaid-pack added to the shopping cart
 class CartItem::PrepaidPack < CartItem::BaseItem
-  belongs_to :prepaid_pack
+  belongs_to :prepaid_pack, class_name: '::PrepaidPack'
   belongs_to :customer_profile, class_name: 'InvoicingProfile'
 
   def customer

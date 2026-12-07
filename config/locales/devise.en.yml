@@ -5,7 +5,7 @@ en:
     confirmations:
       confirmed: "Your account was successfully confirmed."
       send_instructions: "You will receive an email with instructions about how to confirm your account in a few minutes."
-      send_paranoid_instructions: "If your email address exists in our database, you will receive an email with instructions about how to confirm your account in a few minutes."
+      send_paranoid_instructions: "If this address is eligible for confirmation, we will send instructions by email."
     failure:
       already_authenticated: "You are already signed in."
       inactive: "Your account is not activated yet."
@@ -18,6 +18,8 @@ en:
       unconfirmed: "You have to confirm your account before continuing. Please click on the link below the form."
     mailer:
       confirmation_instructions:
+        change_subject: "Confirm your new email address"
+        change_instruction: "Confirm this address to use it for sign-in and password recovery. This link expires in three days."
         action: "Confirm my email address"
         instruction: "You can finalize your registration by confirming your email address. Please click on the following link:"
         subject: "Confirmation instructions"
@@ -34,7 +36,7 @@ en:
     passwords:
       no_token: "You can't access this page without coming from a password reset email. If you do come from a password reset email, please make sure you used the full URL provided."
       send_instructions: "You will receive an email with instructions on how to reset your password in a few minutes."
-      send_paranoid_instructions: "If your email address exists in our database, you will receive a password recovery link at your email address in a few minutes."
+      send_paranoid_instructions: "If this address is eligible for recovery, we will send instructions by email."
       updated: "Your password was changed successfully. You are now signed in."
       updated_not_active: "Your password was changed successfully."
     registrations:

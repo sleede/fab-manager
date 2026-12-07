@@ -4,6 +4,7 @@
 # AuthProvider are used to connect users through single-sign on systems
 class API::AuthProvidersController < API::APIController
   before_action :authenticate_user!
+  before_action(only: :send_code) { throttle_authentication(:recovery, normalized_email(params[:email])) }
   before_action :set_provider, only: %i[show update destroy]
 
   def index

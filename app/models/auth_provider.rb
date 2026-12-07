@@ -53,6 +53,14 @@ class AuthProvider < ApplicationRecord
     end
   end
 
+  # During a switch, running processes and the persisted provider may temporarily differ.
+  def self.external_authentication_active?
+    return true unless Rails.configuration.auth_provider.providable_type == DatabaseProvider.name
+
+    active_type = where(status: 'active').pick(:providable_type)
+    active_type.present? && active_type != DatabaseProvider.name
+  end
+
   ## Return the previously active provider
   def self.previous
     find_by(status: 'previous')

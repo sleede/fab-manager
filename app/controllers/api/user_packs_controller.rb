@@ -20,8 +20,8 @@ class API::UserPacksController < API::APIController
   end
 
   def item
-    return nil if params[:priceable_type].nil?
+    return unless params.key?(:priceable_type) || params.key?(:priceable_id)
 
-    params[:priceable_type].classify.constantize.find(params[:priceable_id])
+    Cart::ResourceTypes.priceable(params[:priceable_type]).find(params.permit(:priceable_id)[:priceable_id])
   end
 end

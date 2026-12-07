@@ -79,6 +79,9 @@ import 'angular-ui-tour/app/angular-ui-tour';
 import '@fortawesome/fontawesome-free';
 import '@fortawesome/fontawesome-free/js/v4-shims';
 
+// Give chunks loaded by webpack the nonce of this entry script.
+__webpack_nonce__ = document.currentScript?.nonce;
+
 require('src/javascript/app.js');
 require('src/javascript/router.js');
 require('src/javascript/plugins.js.erb');

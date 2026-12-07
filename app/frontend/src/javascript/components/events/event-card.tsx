@@ -25,14 +25,11 @@ export const EventCard: React.FC<EventCardProps> = ({ event, cardType }) => {
    * Format description to remove HTML tags and set a maximum character count
    */
   const formatText = (text: string, count: number) => {
-    text = text.replace(/(<\/p>|<\/h4>|<\/h5>|<\/h6>|<\/pre>|<\/blockquote>)/g, '\n');
-    text = text.replace(/<br\s*\/?>/g, '\n');
-    text = text.replace(/<\/?\w+[^>]*>/g, '');
-    if (text.length > count) {
-      text = text.slice(0, count) + '…';
-    }
-    text = text.replace(/\n+/g, '<br />');
-    return text;
+    const template = document.createElement('template');
+    template.innerHTML = text || '';
+    template.content.querySelectorAll('p, li, h1, h2, h3, h4, h5, h6, pre, blockquote, br').forEach(node => node.after('\n'));
+    const excerpt = template.content.textContent.replace(/\n+/g, '\n').trim();
+    return excerpt.length > count ? excerpt.slice(0, count) + '…' : excerpt;
   };
 
   /**
@@ -78,7 +75,7 @@ export const EventCard: React.FC<EventCardProps> = ({ event, cardType }) => {
           <p className='title'>{event?.title}</p>
         </header>
         {cardType !== 'sm' &&
-          <p dangerouslySetInnerHTML={{ __html: formatText(event.description, cardType === 'md' ? 500 : 400) }}></p>
+          <p className="event-card-excerpt">{formatText(event.description, cardType === 'md' ? 500 : 400)}</p>
         }
       </div>
       <div className="event-card-info">

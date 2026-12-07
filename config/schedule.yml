@@ -15,6 +15,11 @@ generate_statistic:
   class: StatisticWorker
   queue: default
 
+member_import_cleanup:
+  cron: "0 0 * * * *" # hourly, for expired uploads and interrupted jobs
+  class: MemberImportCleanupWorker
+  queue: system
+
 i_calendar_import:
   cron: "0 0 * * * *" # every day, every hour
   class: ICalendarImportWorker

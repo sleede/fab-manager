@@ -28,6 +28,8 @@ class Notification < ApplicationRecord
             :notification_type_id,
             presence: true
 
+  after_create_commit :enqueue_email, if: -> { @enqueue_export_email }
+
   def notification_type
     NotificationType.find(notification_type_id).name
   end
@@ -45,7 +47,13 @@ class Notification < ApplicationRecord
   end
 
   def deliver_later
-    NotificationsMailer.send_mail_by(self).deliver_later if save
+    # Export workers create this notification inside the transaction publishing the file.
+    if new_record? && attached_object_type == 'Export'
+      @enqueue_export_email = true
+      return save
+    end
+
+    enqueue_email if save
   end
 
   def deliver_with_preferences(user, notification_type)
@@ -60,5 +68,11 @@ class Notification < ApplicationRecord
 
   def get_meta_data(key)
     meta_data.try(:[], key.to_s)
+  end
+
+  private
+
+  def enqueue_email
+    NotificationsMailer.send_mail_by(self).deliver_later
   end
 end

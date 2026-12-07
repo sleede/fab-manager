@@ -14,7 +14,7 @@
       <input type="submit" value="⇒ Click here to continue"/>
     </noscript>
   </form>
-  <script type="text/javascript">
+  <script type="text/javascript" nonce="<%= content_security_policy_nonce %>">
     document.forms['redirect-form'].submit();
   </script>
 </body>

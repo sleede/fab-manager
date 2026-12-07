@@ -7,10 +7,15 @@ class User < ApplicationRecord
   include SingleSignOnConcern
   include UserRoleConcern
   include UserRessourcesConcern
+  include UserActivityConcern
   # Include default devise modules. Others available are:
   # :lockable, :timeoutable and :omniauthable
-  devise :database_authenticatable, :registerable, :recoverable, :rememberable, :trackable, :validatable,
-         :confirmable
+  # Register Confirmable first so Recoverable sees only an effective change of login address.
+  # In a single devise declaration the gem sorts its modules and invalidates reset links too early.
+  devise :database_authenticatable, :registerable, :confirmable
+  devise :recoverable, :rememberable, :trackable, :validatable
+  include EmailChangeConcern
+  include AccountInvitationConcern
   rolify
 
   extend FriendlyId
@@ -63,10 +68,10 @@ class User < ApplicationRecord
 
   before_create :assign_default_role
   after_create :init_dependencies
-  after_update :update_invoicing_profile, if: :invoicing_data_was_modified?
+  after_update :sync_invoicing_email, if: :saved_change_to_email?
   after_update :update_statistic_profile, if: :statistic_data_was_modified?
   before_destroy :remove_orphan_drafts
-  before_destroy :invalidate_member_exports
+  before_destroy :invalidate_member_exports, prepend: true
   after_commit :create_gateway_customer, on: [:create]
   after_commit :notify_admin_when_user_is_created, on: :create
 
@@ -87,12 +92,12 @@ class User < ApplicationRecord
 
   validates :username, presence: true, uniqueness: true, length: { maximum: 70 }
   validate :password_complexity
+  validates :invoicing_profile, presence: true, on: :create, if: -> { Setting.get('address_required') }
 
   scope :active, -> { where(is_active: true) }
   scope :without_subscription, -> { includes(statistic_profile: [:subscriptions]).where(subscriptions: { statistic_profile_id: nil }) }
   scope :with_subscription, -> { joins(statistic_profile: [:subscriptions]) }
   scope :not_confirmed, -> { where(confirmed_at: nil) }
-  scope :inactive_for_3_years, -> { where('users.last_sign_in_at < ?', 3.years.ago) }
   scope :not_validated, -> { where(validated_at: nil) }
   scope :supporting_documents_reminder_not_sent, -> { where(supporting_documents_reminder_sent_at: nil) }
 
@@ -115,13 +120,17 @@ class User < ApplicationRecord
     super && is_active?
   end
 
+  def active_recovery_address?(address = email)
+    is_active? && self.class.email_regexp.match?(address.to_s)
+  end
+
   def need_completion?
     (Setting.get('gender_required') && statistic_profile.gender.nil?) ||
       profile.first_name.blank? || profile.last_name.blank? || username.blank? ||
       email.blank? || encrypted_password.blank? || group_id.nil? ||
       (Setting.get('birthday_required') && statistic_profile.birthday.blank?) ||
       (Setting.get('phone_required') && profile.phone.blank?) ||
-      (Setting.get('address_required') && invoicing_profile&.address&.address&.blank?)
+      (!!Setting.get('address_required') && invoicing_profile&.address&.address.blank?)
   end
 
   def self.mapping
@@ -129,7 +138,7 @@ class User < ApplicationRecord
     blacklist = %w[id encrypted_password reset_password_token reset_password_sent_at remember_created_at
                    sign_in_count current_sign_in_at last_sign_in_at current_sign_in_ip last_sign_in_ip confirmation_token
                    confirmed_at confirmation_sent_at unconfirmed_email failed_attempts unlock_token locked_at created_at
-                   updated_at slug provider auth_token merged_at]
+                   updated_at slug provider auth_token merged_at password_invitation_pending]
     User.columns_hash
         .map { |k, v| [k, v.type.to_s] }
         .delete_if { |col| blacklist.include?(col[0]) }
@@ -208,8 +217,11 @@ class User < ApplicationRecord
     end
   end
 
-  def invoicing_data_was_modified?
-    saved_change_to_email?
+  def sync_invoicing_email
+    # Only mirror the canonical login address. Legacy billing profiles may lack fields
+    # required for new profiles; the rest of their accounting data must stay untouched.
+    synced = invoicing_profile&.update_columns(email: email, updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
+    raise NoProfileError unless synced
   end
 
   def statistic_data_was_modified?
@@ -218,12 +230,8 @@ class User < ApplicationRecord
 
   def init_dependencies
     if invoicing_profile.nil?
-      ip = InvoicingProfile.create!(
-        user: self,
-        email: email,
-        first_name: first_name,
-        last_name: last_name
-      )
+      ip = build_invoicing_profile(email: email, first_name: first_name, last_name: last_name)
+      ip.save!(context: :account_initialization)
     else
       update_invoicing_profile
     end
@@ -261,6 +269,6 @@ class User < ApplicationRecord
   end
 
   def invalidate_member_exports
-    Export.where(category: 'users', export_type: 'members').destroy_all
+    Export.invalidate_member_exports!
   end
 end

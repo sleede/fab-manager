@@ -4,14 +4,9 @@
 module Payments::PaymentConcern
   private
 
-  def get_wallet_debit(user, total_amount)
-    wallet_amount = (user.wallet.amount * 100).to_i
-    wallet_amount >= total_amount ? total_amount : wallet_amount
-  end
-
   def debit_amount(order, coupon_code = nil)
     total = CouponService.new.apply(order.total, coupon_code, order.statistic_profile.user.id)
-    wallet_debit = get_wallet_debit(order.statistic_profile.user, total)
+    wallet_debit = order.statistic_profile.user.wallet.debit_amount_in_cents(total)
     total - wallet_debit
   end
 

@@ -16,6 +16,8 @@ class PaymentSchedule < PaymentDocument
   has_many :payment_gateway_objects, as: :item, dependent: :destroy
   has_many :payment_schedule_objects, dependent: :destroy
 
+  validates_with ClosedPeriodValidator, on: :create
+
   before_create :add_environment
   after_create :generate_order_number, :update_reference, :chain_record
   after_commit :generate_and_send_document, on: [:create], if: :persisted?

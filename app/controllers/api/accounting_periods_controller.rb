@@ -29,7 +29,7 @@ class API::AccountingPeriodsController < API::APIController
     last_period = Accounting::AccountingPeriodService.find_last_period
     if last_period.nil?
       invoice = Invoice.order(:created_at).first
-      @last_end = invoice.created_at if invoice
+      @last_end = invoice.created_at.to_date if invoice
     else
       @last_end = last_period.end_at + 1.day
     end

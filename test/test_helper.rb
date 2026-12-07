@@ -124,6 +124,16 @@ class ActiveSupport::TestCase
 end
 
 class ActionDispatch::IntegrationTest
+  # Redis counters outlive fixture rollbacks. Isolate each HTTP test while retaining the real limits.
+  setup do
+    @previous_authentication_throttle = Rails.configuration.x.authentication_throttle
+    Rails.configuration.x.authentication_throttle = AuthenticationThrottle.new(namespace: "fabmanager:test:auth:#{SecureRandom.uuid}")
+  end
+
+  teardown do
+    Rails.configuration.x.authentication_throttle = @previous_authentication_throttle
+  end
+
   include Warden::Test::Helpers
   Warden.test_mode!
 end

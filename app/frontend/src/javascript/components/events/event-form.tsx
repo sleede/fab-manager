@@ -225,7 +225,7 @@ export const EventForm: React.FC<EventFormProps> = ({ action, event, onError, on
                           formState={formState}
                           label={t('app.admin.event_form.description')}
                           limit={null}
-                          heading bulletList blockquote link video image />
+                          heading bulletList blockquote link image />
             <FormSelect id="event_type"
                         control={control}
                         formState={formState}

@@ -64,7 +64,7 @@ class MailDependencyTest < ActiveSupport::TestCase
   test 'account creation mail renders and delivers through the test adapter only' do
     user = users(:user2)
     user.email = 'member@example.test'
-    message = with_static_packs { UsersMailer.notify_user_account_created(user, 'Synthetic-password-123!').deliver_now }
+    message = with_static_packs { UsersMailer.with(preview: true).notify_user_account_created(user).deliver_now }
     assert_equal ['member@example.test'], message.to
     assert_not_empty message.subject
     assert_not_empty message.body.encoded

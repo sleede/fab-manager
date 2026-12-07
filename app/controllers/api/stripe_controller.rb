@@ -24,6 +24,8 @@ class API::StripeController < API::PaymentsController
     begin
       amount = debit_amount(cart) # will contains the amount and the details of each invoice lines
       if params[:payment_method_id].present?
+        return render json: { error: 'No card payment is due' }, status: :unprocessable_entity if amount[:amount].zero?
+
         # Create the PaymentIntent
         intent = Stripe::PaymentIntent.create(
           {

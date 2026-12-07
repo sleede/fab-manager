@@ -1,10 +1,8 @@
-'use strict';
+import { getAmountToPay } from '../lib/wallet';
 
 Application.Services.factory('helpers', ['AuthService', function (AuthService) {
   return ({
-    getAmountToPay (price, walletAmount) {
-      if (walletAmount > price) { return 0; } else { return price - walletAmount; }
-    },
+    getAmountToPay,
 
     isUserValidationRequired (settings, type) {
       return settings.user_validation_required === 'true' &&

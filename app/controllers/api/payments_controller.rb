@@ -13,17 +13,12 @@ class API::PaymentsController < API::APIController
 
   def post_save(_gateway_item_id, _gateway_item_type, _payment_document); end
 
-  def get_wallet_debit(user, total_amount)
-    wallet_amount = (user.wallet.amount * 100).to_i
-    wallet_amount >= total_amount ? total_amount : wallet_amount
-  end
-
   def debit_amount(cart)
     price_details = cart.total
 
     # Subtract wallet amount from total
     total = price_details[:total]
-    wallet_debit = get_wallet_debit(current_user, total)
+    wallet_debit = cart.customer.wallet.debit_amount_in_cents(total)
     { amount: total - wallet_debit, details: price_details }
   end
 

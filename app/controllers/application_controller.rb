@@ -3,6 +3,7 @@
 # Main controller for the backend application. All controllers inherits from it
 class ApplicationController < ActionController::Base
   include Pundit
+  include AuthenticationRateLimited
   # Prevent CSRF attacks by raising an exception.
   # For APIs, you may want to use :null_session instead.
   protect_from_forgery with: :exception
@@ -17,12 +18,25 @@ class ApplicationController < ActionController::Base
   # Returning 403 Forbidden if permission is denied
   rescue_from Pundit::NotAuthorizedError, with: :permission_denied
 
-  def index; end
+  def index
+    @payzen_endpoint = Setting.get('payzen_endpoint')
+    @active_provider = AuthProvider.active
+    return unless request.content_security_policy_nonce
+
+    policy = request.content_security_policy.clone
+    BrowserContentSecurityPolicy.application(policy, payzen: @payzen_endpoint, provider: @active_provider)
+    request.content_security_policy = policy
+  end
 
   def sso_redirect
     @authorization_token = request.query_parameters[:auth_token]
     @authentication_token = form_authenticity_token
     @active_provider = AuthProvider.active
+    return unless request.content_security_policy_nonce
+
+    policy = request.content_security_policy.clone
+    policy.form_action :self, *BrowserContentSecurityPolicy.sso_origins(@active_provider), *Rails.configuration.x.csp_origins.fetch(:form_action)
+    request.content_security_policy = policy
   end
 
   protected
@@ -73,11 +87,6 @@ class ApplicationController < ActionController::Base
   # This is a placeholder for Devise's current_user.
   # As Devise generate the method at runtime, IDEs autocomplete features will complain about 'method not found'
   def current_user
-    super
-  end
-
-  # This is a placeholder for Devise's authenticate_user! method.
-  def authenticate_user!
     super
   end
 

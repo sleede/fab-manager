@@ -22,7 +22,7 @@ class Coupon < ApplicationRecord
   validates_with CouponExpirationValidator
 
   scope :disabled, -> { where(active: false) }
-  scope :expired, -> { where('valid_until IS NOT NULL AND valid_until < ?', Time.current) }
+  scope :expired, -> { where('coupons.valid_until < ?', validity_day_start) }
   scope :sold_out, lambda {
     joins(:invoices).select('coupons.*, COUNT(invoices.id) as invoices_count').group('coupons.id')
                     .where.not(max_usages: nil).having('COUNT(invoices.id) >= coupons.max_usages')
@@ -31,9 +31,18 @@ class Coupon < ApplicationRecord
     joins('LEFT OUTER JOIN invoices ON invoices.coupon_id = coupons.id')
       .select('coupons.*, COUNT(invoices.id) as invoices_count')
       .group('coupons.id')
-      .where('active = true AND (valid_until IS NULL OR valid_until >= ?)', Time.current)
+      .where('coupons.active = true AND (coupons.valid_until IS NULL OR coupons.valid_until >= ?)', validity_day_start)
       .having('COUNT(invoices.id) < coupons.max_usages OR coupons.max_usages IS NULL')
   }
+
+  # Expiration timestamps on the current local date are valid until the date changes.
+  def self.validity_day_start
+    Time.current.beginning_of_day
+  end
+
+  def expired?
+    valid_until.present? && valid_until < self.class.validity_day_start
+  end
 
   def safe_destroy
     if usages.zero?
@@ -64,7 +73,7 @@ class Coupon < ApplicationRecord
   def status(user_id = nil, amount = nil)
     if !active?
       'disabled'
-    elsif !valid_until.nil? && valid_until.at_end_of_day < Time.current
+    elsif expired?
       'expired'
     elsif !max_usages.nil? && invoices.count >= max_usages
       'sold_out'

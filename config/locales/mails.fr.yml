@@ -11,6 +11,7 @@ fr:
       body:
         hello: "Bonjour %{NAME},"
         intro: "L’équipe du Fab Lab vient de vous créer un compte sur le site {GENDER, select, male{du} female{de la} neutral{} other{des}} {FABLAB} :" #messageFormat interpolation
+        invitation_help: "Choisissez votre mot de passe avec ce lien à usage unique dans les %{hours} heures. S’il expire, demandez un nouveau lien via « Mot de passe oublié ». Si la confirmation du courriel est requise, suivez aussi le lien de confirmation reçu séparément."
         connection_parameters: "Voici vos paramètres de connexion :"
         account_name: "Nom de compte :"
         password: "Mot de passe :"

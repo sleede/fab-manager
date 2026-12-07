@@ -7,17 +7,23 @@ require 'zip'
 # AccountingPeriod is a period of N days (N > 0) which as been closed by an admin
 # to prevent writing new accounting lines (invoices & refunds) during this period of time.
 class AccountingPeriod < ApplicationRecord
+  # Existing closures used UTC calendar dates. Only new closures capture the Fab Lab zone.
+  attribute :boundary_time_zone, :string, default: -> { Time.zone.tzinfo.name }
+  attr_readonly :boundary_time_zone
+
   before_destroy { false }
   before_update { false }
   before_create :compute_totals
   after_commit :archive_closed_data, on: [:create]
 
   validates :start_at, :end_at, :closed_at, presence: true
-  validates_with DateRangeValidator
-  validates_with DurationValidator
-  validates_with PastPeriodValidator
-  validates_with PeriodOverlapValidator
-  validates_with PeriodIntegrityValidator
+  with_options if: -> { start_at && end_at } do
+    validates_with DateRangeValidator
+    validates_with DurationValidator
+    validates_with PastPeriodValidator
+    validates_with PeriodOverlapValidator
+    validates_with PeriodIntegrityValidator
+  end
 
   belongs_to :user, class_name: 'User', foreign_key: 'closed_by', inverse_of: :accounting_periods
 
@@ -25,12 +31,18 @@ class AccountingPeriod < ApplicationRecord
     false
   end
 
+  # Local midnights in the closing zone; a date shared with an adjacent closure keeps the instant
+  # fixed by whichever was closed first, so documents are never skipped or archived twice.
+  def document_range
+    boundary(start_at, end_at: start_at.prev_day)...boundary(end_at.next_day, start_at: end_at.next_day)
+  end
+
   def invoices
-    Invoice.where('created_at >= :start_date AND CAST(created_at AS DATE) <= :end_date', start_date: start_at, end_date: end_at)
+    Invoice.where(created_at: document_range)
   end
 
   def payment_schedules
-    PaymentSchedule.where('created_at >= :start_date AND CAST(created_at AS DATE) <= :end_date', start_date: start_at, end_date: end_at)
+    PaymentSchedule.where(created_at: document_range)
   end
 
   def invoices_with_vat(invoices)
@@ -76,29 +88,34 @@ class AccountingPeriod < ApplicationRecord
     ArchiveWorker.perform_async(id)
   end
 
-  def price_without_taxe(invoice)
-    invoice[:invoice].invoice_items.map(&:net_amount).sum
+  def compute_totals
+    self.period_total = net_total(invoices)
+    self.perpetual_total = net_total(Invoice.where('created_at < ?', document_range.end))
+    self.footprint = compute_footprint
   end
 
-  def compute_totals
-    period_invoices = invoices_with_vat(invoices.where(type: nil).includes([:invoice_items]))
-    period_avoirs = invoices_with_vat(invoices.where(type: 'Avoir').includes([:invoice_items]))
-    self.period_total = (period_invoices.map(&method(:price_without_taxe)).reduce(:+) || 0) -
-                        (period_avoirs.map(&method(:price_without_taxe)).reduce(:+) || 0)
+  def boundary(date, adjacency)
+    earlier = AccountingPeriod.where(adjacency)
+    earlier = earlier.where('closed_at < ?', closed_at) if closed_at
+    zones = earlier.limit(1).pluck(:boundary_time_zone)
+    zone = zones.empty? ? boundary_time_zone : zones.first
+    date.in_time_zone(Time.find_zone!(zone || 'UTC')).utc
+  end
 
-    all_invoices = invoices_with_vat(Invoice.where('CAST(created_at AS DATE) <= :end_date AND type IS NULL', end_date: end_at)
-                                            .includes([:invoice_items]))
-    all_avoirs = invoices_with_vat(Invoice.where("CAST(created_at AS DATE) <= :end_date AND type = 'Avoir'", end_date: end_at)
-                                          .includes([:invoice_items]))
-    self.perpetual_total = (all_invoices.map(&method(:price_without_taxe)).reduce(:+) || 0) -
-                           (all_avoirs.map(&method(:price_without_taxe)).reduce(:+) || 0)
-    self.footprint = compute_footprint
+  def net_total(scope)
+    scope.where(type: [nil, 'Avoir']).includes(:invoice_items).sum do |invoice|
+      amount = invoice.invoice_items.sum(&:net_amount)
+      invoice.is_a?(Avoir) ? -amount : amount
+    end
   end
 
   def compute_footprint
     columns = AccountingPeriod.columns.map(&:name)
                               .delete_if { |c| %w[id footprint created_at updated_at].include? c }
 
-    Integrity::Checksum.text("#{columns.map { |c| self[c] }.join}#{previous_period ? previous_period.footprint : ''}")
+    values = columns.map do |column|
+      column == 'closed_at' && boundary_time_zone ? closed_at.in_time_zone(boundary_time_zone) : self[column]
+    end
+    Integrity::Checksum.text("#{values.join}#{previous_period&.footprint}")
   end
 end

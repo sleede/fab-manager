@@ -1,0 +1,9 @@
+<%= t('.body.hello', NAME: @user.profile.full_name) %>
+
+<%= @invitation_help %>
+<%= @invitation_label %>
+<%= @invitation_url %>
+<% if @migration_token %>
+<%= t('.body.token_if_link_problem') %>
+<%= @migration_token %>
+<% end %>

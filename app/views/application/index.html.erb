@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="<%= I18n.locale %>" ng-app="application" class="app" ng-strict-di>
+<html lang="<%= I18n.locale %>" ng-app="application" class="app" ng-strict-di ng-csp="no-unsafe-eval">
 <head>
   <meta charset="utf-8">
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
@@ -13,15 +13,15 @@
   <link href='https://fonts.googleapis.com/css?family=Open+Sans+Condensed:300,700,300italic' rel='stylesheet' type='text/css'>
   <link href='https://fonts.googleapis.com/css?family=Loved+by+the+King' rel='stylesheet' type='text/css'>
   <% if Rails.env.staging? && Rails.application.secrets.enable_in_context_translation %>
-    <script type="text/javascript">
+    <script type="text/javascript" nonce="<%= content_security_policy_nonce %>">
       var _jipt = [];
       _jipt.push(['project', 'fab-manager']);
     </script>
     <script type="text/javascript" src="//cdn.crowdin.com/jipt/jipt.js"></script>
   <% end %>
 
-  <% if Setting.get('payzen_endpoint') %>
-    <% endpoint = Setting.get('payzen_endpoint') %>
+  <% if BrowserContentSecurityPolicy.origin(@payzen_endpoint) %>
+    <% endpoint = @payzen_endpoint %>
     <%=stylesheet_link_tag "#{endpoint}/static/js/krypton-client/V4.0/ext/classic-reset.css" %>
     <%=javascript_include_tag "#{endpoint}/static/js/krypton-client/V4.0/ext/classic.js" %>
     <% if Rails.env.development? %>
@@ -29,7 +29,7 @@
     <% end %>
   <% end %>
 
-  <script type="text/javascript">
+  <script type="text/javascript" nonce="<%= content_security_policy_nonce %>">
       var Fablab = Fablab || {};
 
       Fablab.machinesModule = ('<%= Setting.get('machines_module') %>' === 'true');
@@ -43,7 +43,7 @@
       Fablab.defaultHost = "<%= Rails.application.secrets.default_host %>";
       Fablab.trackingId = "<%= Setting.get('tracking_id') %>";
       Fablab.adminSysId = parseInt("<%= User.adminsys&.id %>", 10);
-      Fablab.activeProviderType = "<%= AuthProvider.active&.providable_type %>";
+      Fablab.activeProviderType = "<%= @active_provider&.providable_type %>";
       Fablab.storeHidden = ('<%= Setting.get('store_hidden') %>' === 'true');
 
       // i18n stuff
@@ -137,6 +137,6 @@
     <span class="text-sm">Powered by <a href="http://www.fab-manager.com" target="_blank">Fab-manager</a></span>
   </div>
 
-<%= javascript_pack_tag 'application' %>
+<%= javascript_pack_tag 'application', nonce: content_security_policy_nonce %>
 </body>
 </html>

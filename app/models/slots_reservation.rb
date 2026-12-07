@@ -3,7 +3,7 @@
 # SlotsReservation is the relation table between a Slot and a Reservation.
 # It holds detailed data about a Reservation for the attached Slot.
 class SlotsReservation < ApplicationRecord
-  belongs_to :slot
+  belongs_to :slot, touch: true
   belongs_to :reservation
   has_one :cart_item_reservation_slot, class_name: 'CartItem::ReservationSlot', dependent: :nullify
 
@@ -15,6 +15,9 @@ class SlotsReservation < ApplicationRecord
   after_update :notify_member_and_admin_slot_is_canceled, if: :canceled?
   after_update :update_event_nb_free_places, if: :canceled?
   after_update :remove_from_places_cache, if: :canceled?
+
+  after_update :mark_statistics_pending, if: :canceled?
+  after_update_commit :enqueue_statistics, if: :canceled?
 
   before_destroy :remove_from_places_cache
 
@@ -34,6 +37,17 @@ class SlotsReservation < ApplicationRecord
 
   def canceled?
     saved_change_to_canceled_at?
+  end
+
+  def mark_statistics_pending
+    Reservation.where(id: reservation_id).update_all(statistics_pending: true) # rubocop:disable Rails/SkipsModelValidations
+  end
+
+  def enqueue_statistics
+    ReservationStatisticsWorker.perform_async(reservation_id)
+  rescue StandardError => e
+    # The nightly worker also dispatches committed pending rows if Redis was unavailable.
+    Rails.logger.error("Could not enqueue statistics for reservation #{reservation_id}: #{e.class}")
   end
 
   def update_event_nb_free_places

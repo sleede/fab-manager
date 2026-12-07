@@ -59,10 +59,10 @@ class WalletService
     avoir.subscription_to_expire = false
     avoir.invoicing_profile_id = wallet_transaction.wallet.user.invoicing_profile.id
     avoir.statistic_profile_id = wallet_transaction.wallet.user.statistic_profile.id
-    avoir.total = wallet_transaction.amount * 100.0
+    avoir.total = wallet_transaction.amount_in_cents
 
     ii = InvoiceItem.new
-    ii.amount = wallet_transaction.amount * 100.0
+    ii.amount = wallet_transaction.amount_in_cents
     ii.description = I18n.t('invoices.wallet_credit')
     ii.object = wallet_transaction
     ii.main = true
@@ -84,9 +84,7 @@ class WalletService
             end
     total = CouponService.new.apply(total, payment.coupon, user.id) if payment.coupon
 
-    wallet_amount = (user.wallet.amount * 100).to_i
-
-    wallet_amount >= total ? total : wallet_amount
+    user.wallet.debit_amount_in_cents(total)
   end
 
   ##
@@ -97,8 +95,8 @@ class WalletService
     wallet_amount = WalletService.wallet_amount_debit(payment, user)
     return unless wallet_amount.present? && wallet_amount != 0
 
-    amount = wallet_amount / 100.0
     if transaction
+      amount = wallet_amount / 100.to_d
       wallet_transaction = WalletService.new(user: user, wallet: user.wallet).debit(amount)
       # wallet debit success
       raise DebitWalletError unless wallet_transaction

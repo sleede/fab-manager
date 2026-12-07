@@ -137,7 +137,7 @@ export const SpaceForm: React.FC<SpaceFormProps> = ({ action, space, onError, on
                           formState={formState}
                           label={t('app.admin.space_form.description')}
                           limit={null}
-                          heading bulletList blockquote link video image />
+                          heading bulletList blockquote link image />
             <FormRichText control={control}
                           id="characteristics"
                           label={t('app.admin.space_form.characteristics')}
