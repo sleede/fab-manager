@@ -101,6 +101,9 @@ class PublicReservationIcalTest < ActionDispatch::IntegrationTest
       assert_no_match @member_data, unfolded
     end
     calendar.events.each do |event|
+      [event.dtstart, event.dtend].each do |instant|
+        assert_equal [Time.zone.tzinfo.identifier], instant.ical_params['tzid']
+      end
       assert_empty event.attendee
       assert_nil event.organizer
       assert_nil event.url
@@ -117,5 +120,8 @@ class PublicReservationIcalTest < ActionDispatch::IntegrationTest
     expected = reservations.flat_map(&:slots).map { |slot| [slot.start_at.strftime('%F %T'), slot.end_at.strftime('%F %T')] }
     actual = events.map { |event| [event.dtstart.strftime('%F %T'), event.dtend.strftime('%F %T')] }
     assert_equal expected.uniq.sort, actual.uniq.sort
+    # A subscriber in another time zone must obtain the booked instants.
+    instants = events.map { |event| [event.dtstart.to_i, event.dtend.to_i] }
+    assert_equal reservations.flat_map(&:slots).map { |slot| [slot.start_at.to_i, slot.end_at.to_i] }.uniq.sort, instants.uniq.sort
   end
 end

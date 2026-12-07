@@ -59,8 +59,7 @@ class ReservationCalendarService
       reservation.slots_reservations.each do |booking|
         slot = booking.slot
         cal.event do |e|
-          e.dtstart = slot.start_at
-          e.dtend   = slot.end_at
+          set_slot_times(e, slot.start_at, slot.end_at)
           e.summary = resource.name
           e.uid     = "#{reservable_type}-booking-#{booking.id}@fabmanager"
           e.status  = booking.canceled_at ? 'CANCELLED' : 'CONFIRMED'
@@ -90,8 +89,7 @@ class ReservationCalendarService
   def training_icalendar_event(cal)
     training_sessions.each do |session|
       cal.event do |e|
-        e.dtstart = session.session_start.in_time_zone
-        e.dtend   = session.session_end&.in_time_zone
+        set_slot_times(e, session.session_start, session.session_end)
         e.summary = session.name
         e.uid     = "#{reservable_type}-session-#{session.training_id}-#{session.availability_id}@fabmanager"
         e.status  = session.confirmed ? 'CONFIRMED' : 'CANCELLED'
@@ -108,8 +106,7 @@ class ReservationCalendarService
       reservations_not_canceled = Reservation.where(id: reservations).includes(:slots_reservations)
                                              .where(slots_reservations: { canceled_at: nil })
       cal.event do |e|
-        e.dtstart     = reservation.slots.first.start_at
-        e.dtend       = reservation.slots.last.end_at
+        set_slot_times(e, reservation.slots.first.start_at, reservation.slots.last.end_at)
         e.summary     = resource.title
         e.description = "#{I18n.t('statistics.tickets_number')}: #{reservations_not_canceled.sum(&:total_booked_seats)}"
         e.uid         = "#{reservable_type}-#{resource.id}@fabmanager"
@@ -124,6 +121,13 @@ class ReservationCalendarService
     [resource.updated_at, availability&.updated_at, availability&.slots&.maximum(:updated_at),
      reservations.filter_map(&:updated_at).max,
      reservations.flat_map(&:slots_reservations).filter_map(&:canceled_at).max].compact.max
+  end
+
+  def set_slot_times(event, start_at, end_at)
+    # Local wall times must reference the VTIMEZONE included in this feed.
+    params = { 'tzid' => Time.zone.tzinfo.identifier }
+    event.dtstart = Icalendar::Values::DateTime.new(start_at.in_time_zone, params)
+    event.dtend = Icalendar::Values::DateTime.new(end_at.in_time_zone, params) if end_at
   end
 
   def set_revision(event, *timestamps)
