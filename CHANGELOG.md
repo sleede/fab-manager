@@ -2,6 +2,37 @@
 
 ## Next release
 
+- Fix a security issue: generate account passwords with a cryptographically secure random source (FM-18)
+- Fix a bug: allow password changes and recovery after switching from SSO back to local authentication; accounts still linked to an active SSO provider can no longer sign in or reset their password locally (BUG-09)
+- Fix a security issue: replace the plain password in account creation emails with a single-use invitation link, and clean queued account emails (FM-15)
+- Fix a security issue: drop password columns from member import CSV files, remove the uploaded files after processing and keep only safe error codes in import reports (FM-17)
+- Fix a security issue: keep a new email address pending until it is confirmed from that address, including changes made by staff and by imports (FM-20)
+- Fix a security issue: answer password recovery and confirmation requests identically whether or not an account uses the address (CFG-03)
+- Fix a security issue: limit sign-in, recovery, confirmation and password verification requests per client and per account, with HTTP 429 and Retry-After (CFG-02)
+- Fix a security issue: restrict cart, reservation and prepaid pack resource types to the supported ones, and answer 404 for unknown types (SEPT-09)
+- Fix a security issue: sanitize machine, space, training and event descriptions on the server; videos embedded in existing descriptions are shown as links (SEPT-06)
+- Fix a security issue: add a nonce-based Content Security Policy, in Report-Only mode by default, and consistent security headers in Rails and the nginx examples (CFG-01)
+- Fix a bug: generate member and availability exports when there is nothing to export (BUG-04)
+- Fix a bug: regenerate the availabilities export whenever the exported data changes; the workbook no longer counts cancelled bookings (BUG-07)
+- Fix a security issue: delete member, reservation, subscription and statistics exports when a member is deleted (FM-16)
+- Fix a security issue: remove member identities from the public reservation calendar feeds (SEPT-08)
+- Fix a bug: show one public calendar entry per training session, with times bound to the feed time zone (BUG-03)
+- Fix a bug: use stable and unique identifiers for public calendar entries; subscribed clients may show duplicates once after the upgrade (BUG-08)
+- Fix a bug: compute wallet payments in exact currency minor units, and skip the card payment when the wallet covers the cart (BUG-05)
+- Fix a bug: keep the statistics and turnover of the remaining slots after a partial reservation cancellation (BUG-06)
+- Fix a bug: base the "inactive for 3 years" member filter on the most recent sign-in (BUG-11)
+- Fix a bug: mark a profile without a required address as incomplete (BUG-12)
+- Fix a bug: keep coupons valid until the end of their last day (BUG-13)
+- Fix a bug: compute accounting period boundaries in the Fab Lab time zone (BUG-16)
+- Fix a security issue: stop Google Analytics collection as soon as consent is withdrawn, including in open tabs, and remove its cookies; the first page view is no longer counted twice (FM-19)
+- Deployment notes, rollback limits and test results: [docs/qa/constats-2026-12-01.md](docs/qa/constats-2026-12-01.md)
+- [TODO DEPLOY] `rails db:migrate`
+- [TODO DEPLOY] `rails fablab:auth:sanitize_invitation_jobs` with every process stopped, then the same task with `APPLY=1` until the inventory is zero (see [doc/account_invitations.md](doc/account_invitations.md))
+- [TODO DEPLOY] `rails runner 'Export.invalidate_member_exports!'`
+- [TODO DEPLOY] `rails fablab:imports:cleanup_members`, then the same task with `APPLY=1` after reviewing the inventory (see [doc/member_imports.md](doc/member_imports.md))
+- [TODO DEPLOY] merge the security headers of `setup/nginx.conf.example` or `setup/nginx_with_ssl.conf.example`, and keep `CSP_MODE=report-only` until the policy is checked (see [doc/content_security_policy.md](doc/content_security_policy.md))
+- [TODO DEPLOY] behind a CDN or another proxy, set `AUTH_RATE_TRUSTED_PROXIES` (see [doc/authentication_throttling.md](doc/authentication_throttling.md))
+
 ## v6.6.3 2026 November 26
 
 - Fix a bug: unable to complete SSO profile when user_change_group is disabled
