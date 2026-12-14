@@ -70,6 +70,44 @@
   margin: 0;
 }
 
+// phones: center the view buttons and the title, and keep them close to the calendar
+@media (max-width: 480px) {
+  .fc-toolbar.fc-header-toolbar {
+    margin-bottom: 0;
+
+    .fc-left {
+      float: none;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .fc-center {
+      display: flex;
+      justify-content: center;
+    }
+  }
+}
+
+// phones: prev/next float at the bottom of the screen, over the calendar
+.fc-toolbar.fc-footer-toolbar {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  min-height: 0;
+  margin: 0;
+  background-color: transparent;
+
+  .fc-button-group {
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  }
+  .fc-button {
+    width: 56px;
+    background: #fff;
+  }
+}
+
 .fc-view-container .fc-widget-header,
 .fc-view-container .fc-widget-content {
   border-color: #e8e8e8;
