@@ -323,6 +323,7 @@ en:
         cost_of_TYPE: "Cost of the {TYPE, select, Machine{machine slot} Training{training} Space{space slot} other{element}}"
         offer_this_slot: "Offer this slot"
         confirm_this_slot: "Confirm this slot"
+        confirm_the_NUMBER_slots: "Confirm the {NUMBER} slots"
         remove_this_slot: "Remove this slot"
         to_benefit_from_attractive_prices: "To benefit from attractive prices"
         view_our_subscriptions: "View our subscriptions"
