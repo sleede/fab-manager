@@ -323,6 +323,7 @@ fr:
         cost_of_TYPE: "Coût {TYPE, select, Machine{du créneau machine} Training{de la formation} Space{du créneau espace} other{de l'élément}}"
         offer_this_slot: "Offrir ce créneau"
         confirm_this_slot: "Valider ce créneau"
+        confirm_the_NUMBER_slots: "Valider les {NUMBER} créneaux"
         remove_this_slot: "Supprimer ce créneau"
         to_benefit_from_attractive_prices: "Pour bénéficier de prix avantageux"
         view_our_subscriptions: "Consultez nos abonnements"

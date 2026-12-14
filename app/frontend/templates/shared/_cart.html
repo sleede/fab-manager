@@ -23,6 +23,8 @@
       <select ng-model="reservationContextsData.selected" class="form-control m-t-sm" ng-options="o.name for o in reservationContextsData.options"></select>
     </div>
 
+    <button class="fab-button is-secondary button-full upper m-b" ng-click="confirmAllSlots()" ng-if="slotsToConfirm() > 1">{{ 'app.shared.cart.confirm_the_NUMBER_slots' | translate:{NUMBER:slotsToConfirm()} }}</button>
+
     <div class="font-sbold m-b-sm " translate>{{ 'app.shared.cart.you_ve_just_selected_the_slot' }}</div>
 
     <div class="panel panel-default bg-light" ng-repeat="slot in events.reserved">

@@ -99,13 +99,29 @@ Application.Directives.directive('cart', ['$rootScope', '$uibModal', 'dialogs', 
          * and increment the total amount of the cart if needed.
          * @param slot {Object} fullCalendar event object
          */
-        $scope.validateSlot = function (slot) {
+        $scope.validateSlot = function (slot, callback) {
           validateTags(slot, function () {
             validateSameTimeReservations(slot, function () {
               slot.isValid = true;
               updateCartPrice();
+              if (typeof callback === 'function') callback();
             });
           });
+        };
+
+        /**
+         * Number of selected slots that are not confirmed yet
+         */
+        $scope.slotsToConfirm = function () {
+          return _.filter($scope.events.reserved, s => !s.isValid).length;
+        };
+
+        /**
+         * Confirm every selected slot, one after the other (each one may ask for a confirmation)
+         */
+        $scope.confirmAllSlots = function () {
+          const slot = _.find($scope.events.reserved, s => !s.isValid);
+          if (slot) $scope.validateSlot(slot, $scope.confirmAllSlots);
         };
 
         /**
